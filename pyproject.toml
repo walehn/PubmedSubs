@@ -71,6 +71,11 @@ select = ["E", "F", "W", "I", "UP", "B", "C4"]
 # B008: FastAPI Depends() 패턴은 정상적인 사용
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# ollama_service.py의 프롬프트 문자열은 긴 줄이 허용됨
+# UP045: Python 3.9 런타임 호환성을 위해 Optional[str] 사용 (str | None은 3.10+ 필요)
+"src/pubmed_subs/services/ollama_service.py" = ["E501", "UP045"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
