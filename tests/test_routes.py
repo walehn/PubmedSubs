@@ -481,3 +481,304 @@ class TestSendEmailOnce:
             count_after = len(result_after.scalars().all())
 
         assert count_before == count_after
+
+
+class TestDownloadResults:
+    """HTML 다운로드 엔드포인트 테스트 (SPEC-OUTPUT-FORMAT-001)"""
+
+    @pytest.mark.asyncio
+    async def test_download_invalid_session_id(self, client: AsyncClient):
+        """유효하지 않은 세션 ID 요청 시 400 에러"""
+        response = await client.get("/download-results/invalid-id")
+        assert response.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_download_not_found_session_id(self, client: AsyncClient):
+        """존재하지 않는 세션 ID 요청 시 404 에러"""
+        import uuid
+
+        fake_session_id = str(uuid.uuid4())
+        response = await client.get(f"/download-results/{fake_session_id}")
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_search_once_returns_session_id(self, client: AsyncClient, mocker):
+        """검색 결과가 있을 때 session_id가 반환됨"""
+        # PubMed 서비스 모킹
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract",
+                    doi="10.1000/test",
+                )
+            ],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="테스트 요약",
+                method="테스트 방법",
+                result="테스트 결과",
+                conclusion="테스트 결론",
+            ),
+        )
+
+        response = await client.post(
+            "/search-once",
+            data={"pubmed_query": "test[tiab]"},
+            headers={"Accept": "application/json"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "session_id" in data
+        assert data["session_id"] is not None
+
+    @pytest.mark.asyncio
+    async def test_download_after_search(self, client: AsyncClient, mocker):
+        """검색 후 다운로드 성공 테스트"""
+        # PubMed 서비스 모킹
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract",
+                    doi="10.1000/test",
+                )
+            ],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="테스트 요약",
+                method="테스트 방법",
+                result="테스트 결과",
+                conclusion="테스트 결론",
+            ),
+        )
+
+        # 검색 실행
+        search_response = await client.post(
+            "/search-once",
+            data={"pubmed_query": "test[tiab]"},
+            headers={"Accept": "application/json"},
+        )
+        session_id = search_response.json()["session_id"]
+
+        # 다운로드 실행
+        download_response = await client.get(f"/download-results/{session_id}")
+
+        assert download_response.status_code == 200
+        assert "text/html" in download_response.headers["content-type"]
+        assert "attachment" in download_response.headers["content-disposition"]
+        assert "PubMed_Results_" in download_response.headers["content-disposition"]
+
+
+class TestSendCachedEmail:
+    """캐시된 결과 이메일 발송 테스트 (SPEC-OUTPUT-FORMAT-001: Milestone 3)"""
+
+    @pytest.mark.asyncio
+    async def test_send_cached_email_invalid_session_id(self, client: AsyncClient):
+        """유효하지 않은 세션 ID 요청 시 400 에러"""
+        response = await client.post(
+            "/send-cached-email/invalid-id",
+            data={"email": "test@example.com"},
+        )
+        assert response.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_send_cached_email_not_found_session_id(self, client: AsyncClient):
+        """존재하지 않는 세션 ID 요청 시 404 에러"""
+        import uuid
+
+        fake_session_id = str(uuid.uuid4())
+        response = await client.post(
+            f"/send-cached-email/{fake_session_id}",
+            data={"email": "test@example.com"},
+        )
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_send_cached_email_invalid_email_format(self, client: AsyncClient, mocker):
+        """유효하지 않은 이메일 형식 테스트"""
+        # 검색 먼저 실행하여 세션 생성
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract",
+                    doi="10.1000/test",
+                )
+            ],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="테스트 요약",
+                method=None,
+                result=None,
+                conclusion=None,
+            ),
+        )
+
+        # 검색 실행
+        search_response = await client.post(
+            "/search-once",
+            data={"pubmed_query": "test[tiab]"},
+            headers={"Accept": "application/json"},
+        )
+        session_id = search_response.json()["session_id"]
+
+        # 잘못된 이메일로 발송 시도
+        response = await client.post(
+            f"/send-cached-email/{session_id}",
+            data={"email": "invalid-email"},  # @ 없음
+        )
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_send_cached_email_success(self, client: AsyncClient, mocker):
+        """캐시된 결과로 이메일 발송 성공 테스트"""
+        # 검색 먼저 실행하여 세션 생성
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract",
+                    doi="10.1000/test",
+                )
+            ],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="테스트 요약",
+                method="테스트 방법",
+                result="테스트 결과",
+                conclusion="테스트 결론",
+            ),
+        )
+
+        # 검색 실행
+        search_response = await client.post(
+            "/search-once",
+            data={"pubmed_query": "test[tiab]"},
+            headers={"Accept": "application/json"},
+        )
+        session_id = search_response.json()["session_id"]
+
+        # EmailService 모킹
+        mocker.patch(
+            "pubmed_subs.services.email_service.EmailService.send_articles",
+            return_value=True,
+        )
+
+        # 캐시된 결과로 이메일 발송
+        response = await client.post(
+            f"/send-cached-email/{session_id}",
+            data={"email": "test@example.com"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert data["email_sent"] is True
+        assert data["article_count"] == 1
+
+    @pytest.mark.asyncio
+    async def test_send_cached_email_no_duplicate_search(self, client: AsyncClient, mocker):
+        """캐시 사용 시 검색이 다시 호출되지 않음을 확인"""
+        # 검색 서비스 모킹 (호출 횟수 추적)
+        search_mock = mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract",
+                    doi="10.1000/test",
+                )
+            ],
+        )
+        translate_mock = mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="테스트 요약",
+                method=None,
+                result=None,
+                conclusion=None,
+            ),
+        )
+
+        # 검색 실행 (1회)
+        search_response = await client.post(
+            "/search-once",
+            data={"pubmed_query": "test[tiab]"},
+            headers={"Accept": "application/json"},
+        )
+        session_id = search_response.json()["session_id"]
+
+        # 검색과 번역이 각각 1회 호출됨
+        assert search_mock.call_count == 1
+        assert translate_mock.call_count == 1
+
+        # EmailService 모킹
+        mocker.patch(
+            "pubmed_subs.services.email_service.EmailService.send_articles",
+            return_value=True,
+        )
+
+        # 캐시된 결과로 이메일 발송 (검색/번역 호출 없음)
+        await client.post(
+            f"/send-cached-email/{session_id}",
+            data={"email": "test@example.com"},
+        )
+
+        # 검색과 번역은 여전히 1회만 호출됨 (캐시 사용)
+        assert search_mock.call_count == 1
+        assert translate_mock.call_count == 1

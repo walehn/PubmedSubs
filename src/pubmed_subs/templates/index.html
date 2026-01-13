@@ -448,7 +448,8 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (data.success) {
-                showModal('즉시 검색 결과', data.message, data.articles);
+                // SPEC-OUTPUT-FORMAT-001: session_id 전달하여 다운로드 버튼 활성화
+                showModal('즉시 검색 결과', data.message, data.articles, data.session_id);
                 showToast(data.message, 'success');
             } else {
                 throw new AjaxError(data.message || '검색에 실패했습니다.');
@@ -537,12 +538,13 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (data.success) {
+                // SPEC-OUTPUT-FORMAT-001: session_id 전달하여 다운로드 버튼 활성화
                 if (data.email_sent) {
-                    showModal('이메일 발송 완료', data.message, data.articles);
+                    showModal('이메일 발송 완료', data.message, data.articles, data.session_id);
                     showToast(data.message, 'success');
                 } else {
                     // 검색 결과는 있지만 이메일 발송 안 함 (결과 없음 등)
-                    showModal('검색 완료', data.message, data.articles);
+                    showModal('검색 완료', data.message, data.articles, data.session_id);
                     showToast(data.message, 'info');
                 }
             } else {
@@ -682,15 +684,48 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Show Modal
-    function showModal(title, message, articles) {
+    // Show Modal (SPEC-OUTPUT-FORMAT-001: 다운로드 버튼 추가)
+    function showModal(title, message, articles, sessionId = null) {
         document.getElementById('modal-title').textContent = title;
 
         let bodyHtml = `<p class="text-slate-600 dark:text-slate-300 mb-4">${message}</p>`;
 
+        // SPEC-OUTPUT-FORMAT-001: 다운로드 버튼 및 이메일 발송 버튼 (세션 ID가 있고 결과가 있는 경우)
+        if (sessionId && articles && articles.length > 0) {
+            bodyHtml += `
+                <div class="mb-4 flex flex-wrap justify-end gap-2">
+                    <button type="button" id="send-cached-email-btn"
+                            class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-600 rounded-xl shadow-lg shadow-indigo-500/30 transition-colors"
+                            data-session-id="${sessionId}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        이메일로 보내기
+                    </button>
+                    <a href="/download-results/${sessionId}"
+                       class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-500 hover:bg-primary-600 rounded-xl shadow-lg shadow-primary-500/30 transition-colors"
+                       download>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        HTML 다운로드
+                    </a>
+                </div>
+            `;
+        }
+
         if (articles && articles.length > 0) {
             bodyHtml += '<div class="space-y-4">';
             articles.forEach(article => {
+                // SPEC-OUTPUT-FORMAT-001: 저널 스타일링 개선
+                const journalHtml = article.journal
+                    ? `<strong><em class="text-primary-700 dark:text-primary-300">${article.journal}</em></strong>
+                       <span class="text-slate-400 mx-1">|</span>
+                       <span>${article.pub_date || ''}</span>`
+                    : '';
+
                 bodyHtml += `
                     <div class="p-4 bg-white/60 dark:bg-slate-800/60 rounded-xl border border-slate-200/50 dark:border-slate-700/50">
                         <h4 class="font-medium text-slate-800 dark:text-slate-100 mb-2">
@@ -699,7 +734,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             </a>
                         </h4>
                         <p class="text-sm text-slate-500 dark:text-slate-400 mb-1">${article.authors}</p>
-                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">${article.journal}</p>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">${journalHtml}</p>
                         <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${article.abstract_ko}</p>
                     </div>
                 `;
@@ -710,6 +745,75 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('modal-body').innerHTML = bodyHtml;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+
+        // SPEC-OUTPUT-FORMAT-001 Milestone 3: 이메일로 보내기 버튼 핸들러 (캐시 활용)
+        const sendCachedEmailBtn = document.getElementById('send-cached-email-btn');
+        if (sendCachedEmailBtn) {
+            sendCachedEmailBtn.addEventListener('click', async function() {
+                const sessionIdValue = this.dataset.sessionId;
+                const emailValue = document.getElementById('email').value;
+
+                // 이메일 확인
+                if (!emailValue) {
+                    showToast('이메일 주소를 입력해주세요.', 'warning');
+                    return;
+                }
+
+                // 이메일 형식 검증
+                const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+                if (!emailRegex.test(emailValue)) {
+                    showToast('유효한 이메일 주소를 입력해주세요.', 'warning');
+                    return;
+                }
+
+                // 중복 클릭 방지
+                if (this.disabled) return;
+
+                // 로딩 상태 설정 (캐시 사용으로 빠름)
+                const originalContent = this.innerHTML;
+                this.disabled = true;
+                this.innerHTML = `
+                    <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    발송 중...
+                `;
+
+                try {
+                    const formData = new FormData();
+                    formData.append('email', emailValue);
+
+                    // 캐시된 결과로 이메일 발송 (검색+번역 스킵)
+                    const data = await ajaxRequest(`/send-cached-email/${sessionIdValue}`, {
+                        method: 'POST',
+                        body: formData,
+                        timeout: 30000  // 30초 (이메일 발송만 하므로 짧은 타임아웃)
+                    });
+
+                    if (data.success && data.email_sent) {
+                        showToast(data.message, 'success');
+                        // 버튼을 완료 상태로 변경
+                        this.innerHTML = `
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            발송 완료
+                        `;
+                        this.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+                        this.classList.add('bg-emerald-500', 'cursor-default');
+                    } else {
+                        throw new AjaxError(data.message || '이메일 발송에 실패했습니다.');
+                    }
+                } catch (error) {
+                    console.error('Send cached email error:', error);
+                    showToast(error.message || '이메일 발송 중 오류가 발생했습니다.', 'error');
+                    // 버튼 복구
+                    this.disabled = false;
+                    this.innerHTML = originalContent;
+                }
+            });
+        }
     }
 
     // Close Modal

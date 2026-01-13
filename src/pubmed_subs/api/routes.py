@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pubmed_subs.config import get_settings
 from pubmed_subs.models.database import get_db
 from pubmed_subs.models.subscription import Article, SearchHistory, Subscription
 from pubmed_subs.services.ollama_service import OllamaService
@@ -55,6 +56,10 @@ def wants_json_response(request: Request) -> bool:
 ollama_service = OllamaService()
 pubmed_service = PubMedService()
 scheduler_service = SchedulerService()
+
+# 검색 결과 세션 캐시 (SPEC-OUTPUT-FORMAT-001: HTML 다운로드용)
+# key: session_id, value: dict(articles, query, timestamp)
+_search_result_cache: dict[str, dict] = {}
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -113,16 +118,23 @@ async def search_once(
 
     SPEC-RUNNOW-FIX-001: 구독을 생성하지 않고 검색만 수행합니다.
     검색 결과는 DB에 저장되지 않으며, AI 번역과 함께 반환됩니다.
+    SPEC-OUTPUT-FORMAT-001: 결과를 세션에 캐시하여 HTML 다운로드 지원.
     """
+    import uuid
+
     try:
-        # PubMed 검색 (최대 5개)
-        pmids = await pubmed_service.search(query=pubmed_query, max_results=5)
+        # PubMed 검색 (설정값 사용: 기본 50개)
+        settings = get_settings()
+        pmids = await pubmed_service.search(
+            query=pubmed_query, max_results=settings.max_results_per_search
+        )
 
         if not pmids:
             return {
                 "success": True,
                 "message": "검색 결과가 없습니다",
                 "articles": [],
+                "session_id": None,
             }
 
         # 논문 상세 정보 조회
@@ -150,15 +162,26 @@ async def search_once(
                     "authors": info.authors,
                     "journal": info.journal,
                     "pub_date": info.pub_date,
+                    "abstract_en": info.abstract,  # SPEC-OUTPUT-FORMAT-001: 영어 원문
                     "abstract_ko": abstract_ko,
+                    "doi": info.doi,  # SPEC-OUTPUT-FORMAT-001: DOI 추가
                     "url": f"https://pubmed.ncbi.nlm.nih.gov/{info.pmid}/",
                 }
             )
+
+        # SPEC-OUTPUT-FORMAT-001: 세션 캐시에 저장 (HTML 다운로드용)
+        session_id = str(uuid.uuid4())
+        _search_result_cache[session_id] = {
+            "articles": articles,
+            "query": pubmed_query,
+            "timestamp": datetime.utcnow().isoformat(),
+        }
 
         return {
             "success": True,
             "message": f"검색 완료: {len(articles)}건의 논문이 검색되었습니다",
             "articles": articles,
+            "session_id": session_id,  # SPEC-OUTPUT-FORMAT-001: 다운로드용 세션 ID
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"검색 실패: {str(e)}") from e
@@ -182,7 +205,10 @@ async def send_email_once(
 
     SPEC-EMAIL-BUTTON-001: 검색 결과를 이메일로 발송합니다.
     구독을 생성하지 않고, DB에 저장하지 않습니다.
+    SPEC-OUTPUT-FORMAT-001: 결과를 세션에 캐시하여 HTML 다운로드 지원.
     """
+    import uuid
+
     # 이메일 형식 검증
     if not is_valid_email(email):
         raise HTTPException(status_code=422, detail="유효하지 않은 이메일 형식입니다.")
@@ -192,8 +218,11 @@ async def send_email_once(
         raise HTTPException(status_code=422, detail="검색 쿼리가 비어있습니다.")
 
     try:
-        # PubMed 검색 (최대 5개)
-        pmids = await pubmed_service.search(query=pubmed_query, max_results=5)
+        # PubMed 검색 (설정값 사용: 기본 50개)
+        settings = get_settings()
+        pmids = await pubmed_service.search(
+            query=pubmed_query, max_results=settings.max_results_per_search
+        )
 
         if not pmids:
             return {
@@ -201,6 +230,7 @@ async def send_email_once(
                 "message": "검색 결과가 없습니다. 이메일이 발송되지 않았습니다.",
                 "articles": [],
                 "email_sent": False,
+                "session_id": None,
             }
 
         # 논문 상세 정보 조회
@@ -237,7 +267,7 @@ async def send_email_once(
             )
             email_articles.append(email_article)
 
-            # 응답용 딕셔너리
+            # 응답용 딕셔너리 (SPEC-OUTPUT-FORMAT-001: 영어 원문, DOI 추가)
             response_articles.append(
                 {
                     "pmid": info.pmid,
@@ -245,7 +275,9 @@ async def send_email_once(
                     "authors": info.authors,
                     "journal": info.journal,
                     "pub_date": info.pub_date,
+                    "abstract_en": info.abstract,
                     "abstract_ko": abstract_ko,
+                    "doi": info.doi,
                     "url": f"https://pubmed.ncbi.nlm.nih.gov/{info.pmid}/",
                 }
             )
@@ -266,6 +298,14 @@ async def send_email_once(
             except Exception as e:
                 email_error = str(e)
 
+        # SPEC-OUTPUT-FORMAT-001: 세션 캐시에 저장 (HTML 다운로드용)
+        session_id = str(uuid.uuid4())
+        _search_result_cache[session_id] = {
+            "articles": response_articles,
+            "query": pubmed_query,
+            "timestamp": datetime.utcnow().isoformat(),
+        }
+
         return {
             "success": True,
             "message": f"검색 완료: {len(response_articles)}건의 논문이 검색되었습니다"
@@ -273,6 +313,7 @@ async def send_email_once(
             "articles": response_articles,
             "email_sent": email_sent,
             "email_error": email_error,
+            "session_id": session_id,  # SPEC-OUTPUT-FORMAT-001: 다운로드용 세션 ID
         }
     except HTTPException:
         raise
@@ -575,3 +616,238 @@ async def health_check():
             "ollama": "ok" if ollama_ok else "unavailable",
         },
     }
+
+
+def _build_download_html(articles: list[dict], query: str) -> str:
+    """다운로드용 HTML 생성 (SPEC-OUTPUT-FORMAT-001)"""
+    import html
+    from datetime import datetime as dt
+
+    # 섹션별 색상
+    section_colors = {
+        "【방법】": ("#10b981", "방법"),
+        "【결과】": ("#3b82f6", "결과"),
+        "【결론】": ("#8b5cf6", "결론"),
+    }
+
+    articles_html = ""
+    for i, article in enumerate(articles, 1):
+        # 한글 초록 섹션 파싱
+        korean_html = ""
+        if article.get("abstract_ko"):
+            parts = article["abstract_ko"].split("\n\n")
+            for part in parts:
+                part = part.strip()
+                if not part:
+                    continue
+                matched = False
+                for marker, (color, title) in section_colors.items():
+                    if marker in part:
+                        content = html.escape(part.replace(marker, "").strip())
+                        korean_html += f"""
+<div style="margin: 10px 0; padding: 10px; background-color: #f5f5f5;
+border-left: 3px solid {color}; border-radius: 4px;">
+<p style="margin: 0 0 5px 0; font-weight: bold;
+color: {color}; font-size: 14px;">{title}</p>
+<p style="margin: 0; line-height: 1.6; color: #444; font-size: 14px;">
+{content}</p>
+</div>"""
+                        matched = True
+                        break
+                if not matched:
+                    korean_html += f"""
+<p style="margin: 0 0 10px 0; line-height: 1.6;
+color: #333; font-size: 14px;">{html.escape(part)}</p>"""
+
+        # 영어 초록 (있는 경우)
+        english_html = ""
+        if article.get("abstract_en"):
+            english_html = f"""
+<div style="margin-top: 15px; padding: 15px; background-color: #F0F8FF;
+border-left: 4px solid #2A7AE2; border-radius: 4px;">
+<p style="margin: 0 0 8px 0; font-weight: bold; color: #1a73e8;">
+English Abstract:</p>
+<p style="margin: 0; line-height: 1.6; color: #333; font-size: 14px;">
+{html.escape(article["abstract_en"])}</p>
+</div>"""
+
+        # DOI 링크
+        doi_html = ""
+        if article.get("doi"):
+            doi_link = f"https://doi.org/{article['doi']}"
+            doi_html = f""" | <a href="{doi_link}"
+style="color: #1a73e8; text-decoration: none;">DOI: {article["doi"]}</a>"""
+
+        articles_html += f"""
+<div style="margin-bottom: 30px; padding: 20px; border: 1px solid #e0e0e0;
+border-radius: 8px; background-color: #ffffff;">
+<h3 style="margin: 0 0 10px 0; color: #1a73e8; font-size: 18px;">
+{i}. {html.escape(article.get("title", ""))}</h3>
+<p style="margin: 5px 0; color: #666; font-size: 14px;">
+<strong>저자:</strong> {html.escape(article.get("authors", ""))}</p>
+<p style="margin: 5px 0; color: #444; font-size: 14px; font-style: italic;">
+<strong style="font-style: normal;">저널:</strong>
+<strong><em>{html.escape(article.get("journal", ""))}</em></strong>
+| {html.escape(article.get("pub_date", ""))}</p>
+{english_html}
+<div style="margin-top: 15px;">
+<p style="margin: 0 0 8px 0; font-weight: bold; color: #333;">한글 초록 요약:</p>
+{korean_html}
+</div>
+<p style="margin-top: 15px;">
+<a href="{article.get("url", "")}" style="color: #1a73e8; text-decoration: none;">
+PubMed에서 보기 →</a>{doi_html}</p>
+</div>"""
+
+    # 스타일 변수
+    body_style = (
+        "font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; "
+        "line-height: 1.6; color: #333; max-width: 800px; "
+        "margin: 0 auto; padding: 20px;"
+    )
+    header_style = (
+        "background-color: #1a73e8; color: white; padding: 20px; border-radius: 8px 8px 0 0;"
+    )
+    content_style = "background-color: #f5f5f5; padding: 20px; border-radius: 0 0 8px 8px;"
+
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PubMed 검색 결과 - {html.escape(query)}</title>
+</head>
+<body style="{body_style}">
+<div style="{header_style}">
+<h1 style="margin: 0; font-size: 24px;">📚 PubMed 검색 결과</h1>
+<p style="margin: 10px 0 0 0; opacity: 0.9;">쿼리: {html.escape(query)}</p>
+<p style="margin: 5px 0 0 0; opacity: 0.7; font-size: 12px;">
+생성일: {dt.now().strftime("%Y-%m-%d %H:%M")}</p>
+</div>
+<div style="{content_style}">
+<p style="margin: 0 0 20px 0; color: #666;">
+검색 결과 <strong>{len(articles)}건</strong></p>
+{articles_html}
+<hr style="border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;">
+<p style="color: #999; font-size: 12px; text-align: center;">
+이 문서는 PubMed 자동 검색 시스템에서 생성되었습니다.</p>
+</div>
+</body>
+</html>"""
+
+
+@router.post("/send-cached-email/{session_id}")
+async def send_cached_email(session_id: str, email: str = Form(...)):
+    """캐시된 검색 결과를 이메일로 발송 (SPEC-OUTPUT-FORMAT-001: Milestone 3)
+
+    이미 검색+번역된 결과를 재사용하여 이메일만 발송합니다.
+    중복 API 호출과 AI 번역을 방지합니다.
+    """
+    import uuid as uuid_module
+
+    # 이메일 형식 검증
+    if not is_valid_email(email):
+        raise HTTPException(status_code=422, detail="유효하지 않은 이메일 형식입니다.")
+
+    # 세션 ID 검증
+    try:
+        uuid_module.UUID(session_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="유효하지 않은 세션 ID입니다.") from None
+
+    # 캐시에서 결과 조회
+    cached = _search_result_cache.get(session_id)
+    if not cached:
+        raise HTTPException(
+            status_code=404, detail="검색 결과를 찾을 수 없습니다. 다시 검색해주세요."
+        )
+
+    articles = cached["articles"]
+    if not articles:
+        return {
+            "success": True,
+            "message": "검색 결과가 없습니다. 이메일이 발송되지 않았습니다.",
+            "email_sent": False,
+        }
+
+    # 캐시된 결과를 EmailArticle 객체로 변환
+    email_articles: list[EmailArticle] = []
+    for article in articles:
+        email_article = EmailArticle(
+            pmid=article["pmid"],
+            title=article["title"],
+            authors=article["authors"],
+            journal=article["journal"],
+            pub_date=article["pub_date"],
+            abstract_en=article.get("abstract_en"),
+            abstract_ko=article.get("abstract_ko"),
+            doi=article.get("doi"),
+            url=article["url"],
+        )
+        email_articles.append(email_article)
+
+    # 이메일 발송
+    email_sent = False
+    email_error = None
+    try:
+        from pubmed_subs.services.email_service import EmailService
+
+        email_service = EmailService()
+        email_sent = await email_service.send_articles(
+            to_email=email,
+            subscription_name="일회성 검색",
+            articles=email_articles,  # type: ignore[arg-type]
+        )
+    except Exception as e:
+        email_error = str(e)
+
+    return {
+        "success": True,
+        "message": f"{len(articles)}건의 검색 결과가 이메일로 발송되었습니다."
+        if email_sent
+        else "이메일 발송에 실패했습니다.",
+        "email_sent": email_sent,
+        "email_error": email_error,
+        "article_count": len(articles),
+    }
+
+
+@router.get("/download-results/{session_id}")
+async def download_results(session_id: str):
+    """검색 결과 HTML 다운로드 (SPEC-OUTPUT-FORMAT-001)
+
+    캐시된 검색 결과를 HTML 파일로 다운로드합니다.
+    """
+    import uuid as uuid_module
+    from datetime import datetime as dt
+
+    # 세션 ID 검증
+    try:
+        uuid_module.UUID(session_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="유효하지 않은 세션 ID입니다.") from None
+
+    # 캐시에서 결과 조회
+    cached = _search_result_cache.get(session_id)
+    if not cached:
+        raise HTTPException(
+            status_code=404, detail="검색 결과를 찾을 수 없습니다. 다시 검색해주세요."
+        )
+
+    # HTML 생성
+    html_content = _build_download_html(cached["articles"], cached["query"])
+
+    # 파일명 생성
+    timestamp = dt.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"PubMed_Results_{timestamp}.html"
+
+    # Response로 다운로드 제공
+    from fastapi.responses import Response
+
+    return Response(
+        content=html_content,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )

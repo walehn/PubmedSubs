@@ -67,11 +67,24 @@ class OllamaService:
         prompt = f"""당신은 PubMed 검색 전문가입니다.
 사용자의 자연어 요청을 정확한 PubMed 검색 쿼리로 변환해주세요.
 
-## 규칙:
-- MeSH 용어 우선 사용 (예: "Diabetes Mellitus"[MeSH])
-- 키워드는 [tiab]로 제목/초록 검색
-- 동의어는 OR로 연결
-- AND, OR, NOT 논리 연산자 사용
+## 필수 규칙:
+1. MeSH 용어 우선 사용: "Disease Name"[MeSH]
+2. 키워드 검색: term[tiab] (제목/초록)
+3. 저자 검색: "Author Name"[au]
+4. 저널 검색: "Journal Name"[ta]
+5. 논리 연산자: AND, OR, NOT (대문자)
+6. 동의어는 OR로 묶기: (term1 OR term2)
+
+## 날짜 필터:
+- 특정 연도: 2024[dp]
+- 기간: 2020:2024[dp]
+- 최근 검색 시 현재 연도 기준으로 범위 계산
+
+## 연구 유형 필터 [pt]:
+- Clinical Trial[pt]: 임상시험
+- Review[pt]: 리뷰
+- Meta-Analysis[pt]: 메타분석
+- Randomized Controlled Trial[pt]: 무작위대조시험
 
 ## 예시:
 입력: 당뇨병 심혈관 위험
@@ -80,11 +93,23 @@ class OllamaService:
 입력: 유방암 면역치료 임상시험
 출력: ("Breast Neoplasms"[MeSH]) AND ("Immunotherapy"[MeSH]) AND (Clinical Trial[pt])
 
+입력: 2024년 AI 영상의학 논문
+출력: ("Artificial Intelligence"[MeSH]) AND ("Radiology"[MeSH]) AND 2024[dp]
+
+입력: 폐암 표적치료 최근 5년 메타분석
+출력: ("Lung Neoplasms"[MeSH]) AND ("Molecular Targeted Therapy"[MeSH]) AND (Meta-Analysis[pt]) AND 2020:2024[dp]
+
+## 주의사항:
+- 존재하지 않는 MeSH 용어 사용 금지
+- 검색 결과가 0건이 될 수 있는 과도하게 제한적인 쿼리 지양
+- 불확실한 경우 키워드[tiab] 사용으로 대체
+- 쿼리 구문 오류 방지: 괄호 짝 맞추기, 연산자 대문자
+
 ## 요청:
 {natural_query}
 
 ## 응답:
-PubMed 쿼리만 출력하세요. 설명 없이 쿼리만 반환합니다."""
+PubMed 쿼리만 출력하세요. 설명 없이 쿼리만 반환합니다. 쿼리는 반드시 괄호로 시작합니다."""
 
         response = await self._generate(prompt, self.query_model)
 
@@ -122,18 +147,27 @@ PubMed 쿼리만 출력하세요. 설명 없이 쿼리만 반환합니다."""
 
         prompt = f"""당신은 의학 논문 번역 전문가입니다.
 다음 영문 초록을 한글로 요약해주세요.
-가능하다면 방법(Method), 결과(Result), 결론(Conclusion)으로 구조화해주세요.
 
-영문 초록:
+## 번역 규칙:
+1. 의학 용어는 대한의학회 표준 용어 사용
+2. 약어는 첫 등장 시 풀어서 표기 (예: AI (인공지능))
+3. 수치와 통계는 원문 그대로 유지
+4. 초록에 없는 내용은 절대 추가하지 마세요
+
+## 구조화 규칙:
+- SUMMARY: 연구의 핵심 내용 (2-3문장, 필수)
+- METHOD: 연구 설계 및 방법 (1-2문장, 초록에 있을 때만)
+- RESULT: 주요 수치 결과 (1-2문장, 초록에 있을 때만)
+- CONCLUSION: 저자의 결론 (1문장, 초록에 있을 때만)
+
+## 영문 초록:
 {abstract}
 
-다음 형식으로 응답해주세요:
-SUMMARY: [전체 한글 요약 (2-3문장)]
-METHOD: [연구 방법 요약 (선택사항)]
-RESULT: [주요 결과 요약 (선택사항)]
-CONCLUSION: [결론 요약 (선택사항)]
-
-형식을 지켜서 응답해주세요:"""
+## 응답 형식:
+SUMMARY: [필수]
+METHOD: [선택 - 초록에 없으면 생략]
+RESULT: [선택 - 초록에 없으면 생략]
+CONCLUSION: [선택 - 초록에 없으면 생략]"""
 
         response = await self._generate(prompt, self.translate_model)
 
