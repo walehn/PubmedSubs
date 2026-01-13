@@ -39,12 +39,12 @@ LLMService → OpenAI-compatible API → gpt-oss-120b 모델
 **목표**: 새 LLM 서버 연결을 위한 설정 구조 수립
 
 **작업 항목**:
-- [ ] config.py에 새 설정 변수 추가
+- [x] config.py에 새 설정 변수 추가
   - `llm_base_url`: llama.cpp 서버 주소
   - `llm_model`: 사용할 모델명
   - `llm_api_type`: API 유형 (openai/ollama)
-- [ ] .env.example 업데이트
-- [ ] 기존 Ollama 설정과 병행 운영 가능하도록 구성
+- [x] .env.example 업데이트
+- [x] 기존 Ollama 설정과 병행 운영 가능하도록 구성
 
 **설정 스키마**:
 ```python
@@ -66,11 +66,11 @@ llm_max_tokens: int = 1024
 **목표**: OpenAI-compatible API 호출 로직 구현
 
 **작업 항목**:
-- [ ] `_generate` 메서드 수정
+- [x] `_generate` 메서드 수정
   - OpenAI chat completions 형식으로 요청 구성
   - messages 배열 구조로 프롬프트 변환
   - 응답에서 content 추출 로직 구현
-- [ ] 요청/응답 형식 변환 유틸리티 작성
+- [x] 요청/응답 형식 변환 유틸리티 작성
 
 **코드 변경 핵심**:
 
@@ -114,7 +114,7 @@ async def _generate(self, prompt: str) -> str:
 **목표**: llama.cpp 서버 상태 확인 로직 구현
 
 **작업 항목**:
-- [ ] `check_health` 메서드 수정
+- [x] `check_health` 메서드 수정
   - `/v1/models` 또는 `/health` 엔드포인트 호출
   - 응답 상태 코드 확인
   - 타임아웃 처리
@@ -141,10 +141,10 @@ async def check_health(self) -> bool:
 **목표**: 안정적인 에러 처리 및 graceful degradation
 
 **작업 항목**:
-- [ ] HTTP 에러 처리 (4xx, 5xx)
-- [ ] 타임아웃 처리
-- [ ] 응답 형식 검증
-- [ ] 재시도 로직 (선택)
+- [x] HTTP 에러 처리 (4xx, 5xx)
+- [x] 타임아웃 처리
+- [x] 응답 형식 검증
+- [x] 재시도 로직 (선택) - 503 에러 지수 백오프 재시도 구현
 
 **에러 처리 패턴**:
 ```python
@@ -169,11 +169,11 @@ except KeyError:
 **목표**: 새 API 형식에 맞는 테스트 케이스 작성
 
 **작업 항목**:
-- [ ] 모킹 응답 형식 업데이트
-- [ ] 쿼리 생성 테스트
-- [ ] 번역 테스트
-- [ ] 헬스체크 테스트
-- [ ] 에러 처리 테스트
+- [x] 모킹 응답 형식 업데이트
+- [x] 쿼리 생성 테스트
+- [x] 번역 테스트
+- [x] 헬스체크 테스트
+- [x] 에러 처리 테스트
 
 **완료 조건**: 전체 테스트 통과, 커버리지 85% 이상
 
@@ -184,10 +184,10 @@ except KeyError:
 **목표**: 실제 llama.cpp 서버와 통합 검증
 
 **작업 항목**:
-- [ ] 실제 서버 연결 테스트
-- [ ] 쿼리 생성 품질 검증
-- [ ] 번역 품질 검증
-- [ ] 성능 측정 (응답 시간)
+- [x] 실제 서버 연결 테스트
+- [x] 쿼리 생성 품질 검증
+- [x] 번역 품질 검증
+- [x] 성능 측정 (응답 시간) - 약 8초 내외
 
 **완료 조건**: 실제 서버와 end-to-end 테스트 통과
 
