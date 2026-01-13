@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./pubmed_subs.db"
 
     # NCBI PubMed API 설정
-    entrez_api_key: str = ""
+    entrez_api_key: str = ""  # 시스템 환경 변수 ENTREZ_API_KEY에서 자동 로드
     entrez_email: str = "walehn@gmail.com"
 
     # Ollama 설정 (레거시 - 하위 호환성 유지)
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     llm_api_type: str = "openai"  # "ollama" 또는 "openai"
     llm_timeout: float = 120.0  # 요청 타임아웃 (초)
     llm_temperature: float = 0.3  # 생성 온도 (낮을수록 일관성)
-    llm_max_tokens: int = 1024  # 최대 생성 토큰 수
+    llm_max_tokens: int = 2048  # 최대 생성 토큰 수 (번역 출력 충분히 확보)
 
     # Gmail API 설정 (파일 경로)
     gmail_client_id_path: Path = Path("client_id.json")
