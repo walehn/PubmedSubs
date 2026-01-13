@@ -7,13 +7,11 @@ SPEC-BUTTON-FORM-001: Form 버튼을 AJAX로 변환
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from pubmed_subs.api.routes import router
 from pubmed_subs.models.database import Base, get_db
 from pubmed_subs.models.subscription import Subscription
-
 
 # 테스트용 인메모리 데이터베이스 엔진
 test_engine = create_async_engine(
@@ -102,9 +100,7 @@ async def client():
     app = create_app()
     app.dependency_overrides[get_db] = override_get_db
 
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
 
@@ -131,9 +127,7 @@ class TestCancelSubscription:
         self, client: AsyncClient, sample_subscription: Subscription
     ):
         """Accept 헤더 없이 요청 시 리다이렉트 응답 반환"""
-        response = await client.post(
-            f"/cancel/{sample_subscription.id}", follow_redirects=False
-        )
+        response = await client.post(f"/cancel/{sample_subscription.id}", follow_redirects=False)
 
         assert response.status_code == 303
         assert response.headers["location"] == "/"
@@ -141,9 +135,7 @@ class TestCancelSubscription:
     @pytest.mark.asyncio
     async def test_cancel_not_found(self, client: AsyncClient):
         """존재하지 않는 구독 취소 시 404 에러"""
-        response = await client.post(
-            "/cancel/99999", headers={"Accept": "application/json"}
-        )
+        response = await client.post("/cancel/99999", headers={"Accept": "application/json"})
 
         assert response.status_code == 404
 
@@ -205,9 +197,7 @@ class TestActivateSubscription:
     @pytest.mark.asyncio
     async def test_activate_not_found(self, client: AsyncClient):
         """존재하지 않는 구독 활성화 시 404 에러"""
-        response = await client.post(
-            "/activate/99999", headers={"Accept": "application/json"}
-        )
+        response = await client.post("/activate/99999", headers={"Accept": "application/json"})
 
         assert response.status_code == 404
 
@@ -256,9 +246,7 @@ class TestDeleteSubscription:
         self, client: AsyncClient, sample_subscription: Subscription
     ):
         """Accept 헤더 없이 요청 시 리다이렉트 응답 반환"""
-        response = await client.post(
-            f"/delete/{sample_subscription.id}", follow_redirects=False
-        )
+        response = await client.post(f"/delete/{sample_subscription.id}", follow_redirects=False)
 
         assert response.status_code == 303
         assert response.headers["location"] == "/"
@@ -266,9 +254,7 @@ class TestDeleteSubscription:
     @pytest.mark.asyncio
     async def test_delete_not_found(self, client: AsyncClient):
         """존재하지 않는 구독 삭제 시 404 에러"""
-        response = await client.post(
-            "/delete/99999", headers={"Accept": "application/json"}
-        )
+        response = await client.post("/delete/99999", headers={"Accept": "application/json"})
 
         assert response.status_code == 404
 
@@ -322,3 +308,176 @@ class TestAcceptHeaderBehavior:
         )
 
         assert response.status_code == 303
+
+
+class TestSendEmailOnce:
+    """일회성 이메일 발송 엔드포인트 테스트 (SPEC-EMAIL-BUTTON-001)"""
+
+    @pytest.mark.asyncio
+    async def test_send_email_success(self, client: AsyncClient, mocker):
+        """이메일 발송 성공 테스트"""
+        # PubMed 서비스 모킹
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J, Lee S",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract content",
+                    doi="10.1000/test",
+                )
+            ],
+        )
+
+        # Ollama 서비스 모킹
+        mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="테스트 요약",
+                method="테스트 방법",
+                result="테스트 결과",
+                conclusion="테스트 결론",
+            ),
+        )
+
+        # EmailService 모킹 (함수 내부 import이므로 원본 모듈 경로 사용)
+        mocker.patch(
+            "pubmed_subs.services.email_service.EmailService.send_articles",
+            return_value=True,
+        )
+
+        # 요청 실행
+        response = await client.post(
+            "/send-email-once",
+            data={
+                "pubmed_query": "test[tiab]",
+                "email": "test@example.com",
+            },
+            headers={"Accept": "application/json"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert data["email_sent"] is True
+        assert "articles" in data
+
+    @pytest.mark.asyncio
+    async def test_send_email_invalid_email_format(self, client: AsyncClient):
+        """유효하지 않은 이메일 형식 테스트"""
+        response = await client.post(
+            "/send-email-once",
+            data={
+                "pubmed_query": "test[tiab]",
+                "email": "invalid-email",  # @ 없음
+            },
+            headers={"Accept": "application/json"},
+        )
+
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_send_email_empty_query(self, client: AsyncClient):
+        """빈 쿼리 에러 테스트"""
+        response = await client.post(
+            "/send-email-once",
+            data={
+                "pubmed_query": "",
+                "email": "test@example.com",
+            },
+            headers={"Accept": "application/json"},
+        )
+
+        # FastAPI Form 필드 누락으로 422 에러
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_send_email_json_response_format(self, client: AsyncClient, mocker):
+        """JSON 응답 형식 테스트"""
+        # PubMed 서비스 모킹 - 결과 없음
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=[],
+        )
+
+        response = await client.post(
+            "/send-email-once",
+            data={
+                "pubmed_query": "nonexistent[tiab]",
+                "email": "test@example.com",
+            },
+            headers={"Accept": "application/json"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "success" in data
+        assert "message" in data
+        assert "articles" in data
+        assert "email_sent" in data
+
+    @pytest.mark.asyncio
+    async def test_send_email_no_subscription_created(
+        self, client: AsyncClient, db_session: AsyncSession, mocker
+    ):
+        """구독이 생성되지 않음을 확인"""
+        # PubMed 서비스 모킹
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.search",
+            return_value=["12345678"],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.pubmed_service.fetch_articles",
+            return_value=[
+                mocker.Mock(
+                    pmid="12345678",
+                    title="Test Article",
+                    authors="Kim J",
+                    journal="Test Journal",
+                    pub_date="2024-01",
+                    abstract="Test abstract",
+                    doi=None,
+                )
+            ],
+        )
+        mocker.patch(
+            "pubmed_subs.api.routes.ollama_service.translate_abstract",
+            return_value=mocker.Mock(
+                summary="요약",
+                method=None,
+                result=None,
+                conclusion=None,
+            ),
+        )
+        mocker.patch(
+            "pubmed_subs.services.email_service.EmailService.send_articles",
+            return_value=True,
+        )
+
+        # 요청 전 구독 수 확인
+        result_before = await db_session.execute(select(Subscription))
+        count_before = len(result_before.scalars().all())
+
+        # 요청 실행
+        await client.post(
+            "/send-email-once",
+            data={
+                "pubmed_query": "test[tiab]",
+                "email": "test@example.com",
+            },
+            headers={"Accept": "application/json"},
+        )
+
+        # 요청 후 구독 수 확인 - 변화 없어야 함
+        async with test_async_session() as new_session:
+            result_after = await new_session.execute(select(Subscription))
+            count_after = len(result_after.scalars().all())
+
+        assert count_before == count_after
