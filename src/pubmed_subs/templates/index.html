@@ -1,0 +1,731 @@
+{% extends "base.html" %}
+
+{% block title %}PubMed 자동 검색 - 홈{% endblock %}
+
+{% block content %}
+<div class="grid lg:grid-cols-5 gap-8">
+    <!-- Left Column: New Subscription Form -->
+    <div class="lg:col-span-2 animate-slide-up">
+        <div class="glass rounded-3xl p-6 sm:p-8 shadow-xl">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="p-2.5 bg-gradient-to-br from-primary-500 to-accent-500 rounded-xl">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <h2 class="text-xl font-bold gradient-text">새 검색 구독</h2>
+            </div>
+
+            <form id="subscription-form" class="space-y-5">
+                <!-- Subscription Name -->
+                <div class="group">
+                    <label for="name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        구독 이름
+                    </label>
+                    <div class="relative">
+                        <input type="text" id="name" name="name" required
+                               placeholder="예: 영상의학 AI 논문"
+                               class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white/50 dark:bg-slate-800/50 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/20 outline-none transition-all duration-200 placeholder:text-slate-400">
+                    </div>
+                </div>
+
+                <!-- Email -->
+                <div class="group">
+                    <label for="email" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        이메일 주소
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                            </svg>
+                        </div>
+                        <input type="email" id="email" name="email" required
+                               placeholder="you@example.com"
+                               class="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white/50 dark:bg-slate-800/50 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/20 outline-none transition-all duration-200 placeholder:text-slate-400">
+                    </div>
+                </div>
+
+                <!-- Natural Query -->
+                <div class="group">
+                    <label for="natural_query" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        검색 요청 <span class="text-slate-400 font-normal">(자연어)</span>
+                    </label>
+                    <textarea id="natural_query" name="natural_query" rows="3" required
+                              placeholder="예: 2024년 영상의학 분야의 딥러닝 연구 논문을 찾아주세요"
+                              class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white/50 dark:bg-slate-800/50 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/20 outline-none transition-all duration-200 resize-none placeholder:text-slate-400"></textarea>
+                </div>
+
+                <!-- Generate Query Button -->
+                <button type="button" id="generate-btn"
+                        class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-semibold shadow-lg shadow-primary-500/30 hover:shadow-xl hover:shadow-primary-500/40 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                    </svg>
+                    AI 쿼리 생성
+                </button>
+
+                <!-- Query Result (Hidden initially) -->
+                <div id="query-result" class="hidden space-y-4 pt-4 border-t border-slate-200/50 dark:border-slate-700/50 animate-fade-in">
+                    <div class="group">
+                        <label for="pubmed_query" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            생성된 PubMed 쿼리
+                        </label>
+                        <textarea id="pubmed_query" name="pubmed_query" rows="3" readonly
+                                  class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-mono text-sm"></textarea>
+                    </div>
+
+                    <div class="flex items-start gap-2 p-3 bg-primary-50 dark:bg-primary-900/30 rounded-xl">
+                        <svg class="w-5 h-5 text-primary-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <p id="query-explanation" class="text-sm text-primary-700 dark:text-primary-300"></p>
+                    </div>
+
+                    <div id="search-count" class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-medium">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                        </svg>
+                        <span></span>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button type="button" id="run-now-btn"
+                                class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold shadow-lg shadow-amber-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                            즉시 실행
+                        </button>
+                        <button type="submit"
+                                class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold shadow-lg shadow-emerald-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            구독하기
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Subscription List -->
+    <div class="lg:col-span-3 animate-slide-up" style="animation-delay: 0.1s;">
+        <div class="glass rounded-3xl p-6 sm:p-8 shadow-xl">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-gradient-to-br from-accent-500 to-primary-500 rounded-xl">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-bold gradient-text">현재 구독</h2>
+                </div>
+                <span class="px-3 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-sm rounded-full font-medium">
+                    {{ subscriptions|length }}개
+                </span>
+            </div>
+
+            {% if subscriptions %}
+            <div class="space-y-4">
+                {% for sub in subscriptions %}
+                <div class="group relative p-5 rounded-2xl bg-white/60 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/50 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-lg hover:shadow-primary-500/10 transition-all duration-300 {% if not sub.is_active %}opacity-60{% endif %}">
+                    <!-- Status Badge -->
+                    <div class="absolute top-4 right-4">
+                        {% if sub.is_active %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-medium rounded-full">
+                            <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                            활성
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-medium rounded-full">
+                            <span class="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>
+                            비활성
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Card Content -->
+                    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100 pr-20 mb-3">
+                        {{ sub.name }}
+                    </h3>
+
+                    <div class="space-y-2 text-sm">
+                        <p class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                            </svg>
+                            {{ sub.email }}
+                        </p>
+                        <p class="flex items-start gap-2 text-slate-600 dark:text-slate-400">
+                            <svg class="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <span class="line-clamp-2">{{ sub.natural_query }}</span>
+                        </p>
+                        <p class="flex items-center gap-2 text-slate-500 dark:text-slate-500">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            마지막 실행:
+                            {{ sub.last_run_at.strftime('%Y-%m-%d %H:%M') if sub.last_run_at else '없음' }}
+                        </p>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-200/50 dark:border-slate-700/50">
+                        <a href="/articles/{{ sub.id }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 rounded-lg transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            논문 보기
+                        </a>
+                        <button type="button" class="run-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg transition-colors"
+                                data-id="{{ sub.id }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                            즉시 실행
+                        </button>
+
+                        {% if sub.is_active %}
+                        <button type="button" class="cancel-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors"
+                                data-id="{{ sub.id }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            비활성화
+                        </button>
+                        {% else %}
+                        <button type="button" class="activate-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors"
+                                data-id="{{ sub.id }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            활성화
+                        </button>
+                        {% endif %}
+
+                        <button type="button" class="delete-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg transition-colors"
+                                data-id="{{ sub.id }}" data-name="{{ sub.name }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                            삭제
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-12">
+                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
+                    <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+                    </svg>
+                </div>
+                <h3 class="text-lg font-medium text-slate-700 dark:text-slate-300 mb-2">아직 구독이 없습니다</h3>
+                <p class="text-slate-500 dark:text-slate-400 text-sm">
+                    왼쪽에서 새 구독을 추가해보세요!
+                </p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Result Modal -->
+<div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="glass max-w-2xl w-full max-h-[80vh] rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200/50 dark:border-slate-700/50">
+            <h3 id="modal-title" class="text-lg font-bold text-slate-800 dark:text-slate-100">검색 결과</h3>
+            <button class="close-btn p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <div id="modal-body" class="p-6 overflow-y-auto max-h-[calc(80vh-70px)]"></div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="glass max-w-md w-full rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
+        <div class="p-6">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="p-3 bg-red-100 dark:bg-red-900/50 rounded-full">
+                    <svg class="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">구독 삭제</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">이 작업은 되돌릴 수 없습니다</p>
+                </div>
+            </div>
+            <p class="text-slate-600 dark:text-slate-300 mb-6">
+                <span class="font-semibold" id="delete-subscription-name"></span> 구독을 정말 삭제하시겠습니까?
+                <br><span class="text-sm text-slate-500">관련된 모든 논문 데이터도 함께 삭제됩니다.</span>
+            </p>
+            <div class="flex gap-3">
+                <button type="button" id="delete-cancel-btn"
+                        class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-medium transition-colors">
+                    취소
+                </button>
+                <button type="button" id="delete-confirm-btn"
+                        class="flex-1 py-2.5 px-4 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium shadow-lg shadow-red-500/30 transition-colors">
+                    삭제
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const generateBtn = document.getElementById('generate-btn');
+    const queryResult = document.getElementById('query-result');
+    const subscriptionForm = document.getElementById('subscription-form');
+    const modal = document.getElementById('result-modal');
+    const closeBtn = modal.querySelector('.close-btn');
+
+    // Generate Query
+    generateBtn.addEventListener('click', async function() {
+        const naturalQuery = document.getElementById('natural_query').value;
+        if (!naturalQuery) {
+            showToast('검색 요청을 입력해주세요.', 'warning');
+            return;
+        }
+
+        setLoading(generateBtn, true, 'AI 분석 중...');
+
+        try {
+            const formData = new FormData();
+            formData.append('natural_query', naturalQuery);
+
+            const response = await fetch('/generate-query', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                document.getElementById('pubmed_query').value = data.pubmed_query;
+                document.getElementById('query-explanation').textContent = data.explanation;
+                queryResult.classList.remove('hidden');
+
+                // Get article count
+                const countForm = new FormData();
+                countForm.append('pubmed_query', data.pubmed_query);
+                const countResponse = await fetch('/preview-search', {
+                    method: 'POST',
+                    body: countForm
+                });
+                const countData = await countResponse.json();
+                if (countData.success) {
+                    document.querySelector('#search-count span').textContent =
+                        `총 ${countData.count.toLocaleString()}건의 논문이 검색됩니다.`;
+                }
+
+                showToast('쿼리가 성공적으로 생성되었습니다!', 'success');
+            } else {
+                showToast('쿼리 생성에 실패했습니다.', 'error');
+            }
+        } catch (error) {
+            showToast('오류가 발생했습니다: ' + error.message, 'error');
+        } finally {
+            setLoading(generateBtn, false);
+        }
+    });
+
+    // Run Now Button (in form)
+    document.getElementById('run-now-btn').addEventListener('click', async function() {
+        const formData = new FormData(subscriptionForm);
+        const response = await fetch('/subscribe', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (response.ok) {
+            window.location.reload();
+        }
+    });
+
+    // Subscribe Form Submit
+    subscriptionForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const submitBtn = this.querySelector('button[type="submit"]');
+        setLoading(submitBtn, true, '구독 중...');
+
+        try {
+            const response = await fetch('/subscribe', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                showToast('구독이 추가되었습니다!', 'success');
+                setTimeout(() => window.location.reload(), 1000);
+            } else {
+                showToast('구독 추가에 실패했습니다.', 'error');
+            }
+        } catch (error) {
+            showToast('오류가 발생했습니다: ' + error.message, 'error');
+        } finally {
+            setLoading(submitBtn, false);
+        }
+    });
+
+    // Run Subscription Buttons
+    document.querySelectorAll('.run-subscription').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            const subscriptionId = this.dataset.id;
+            setLoading(this, true, '실행 중...');
+
+            try {
+                const response = await fetch(`/run-now/${subscriptionId}`, {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showModal('검색 완료', data.message, data.articles);
+                    showToast(data.message, 'success');
+                } else {
+                    showToast('실행에 실패했습니다.', 'error');
+                }
+            } catch (error) {
+                showToast('오류가 발생했습니다: ' + error.message, 'error');
+            } finally {
+                setLoading(this, false);
+            }
+        });
+    });
+
+    // Show Modal
+    function showModal(title, message, articles) {
+        document.getElementById('modal-title').textContent = title;
+
+        let bodyHtml = `<p class="text-slate-600 dark:text-slate-300 mb-4">${message}</p>`;
+
+        if (articles && articles.length > 0) {
+            bodyHtml += '<div class="space-y-4">';
+            articles.forEach(article => {
+                bodyHtml += `
+                    <div class="p-4 bg-white/60 dark:bg-slate-800/60 rounded-xl border border-slate-200/50 dark:border-slate-700/50">
+                        <h4 class="font-medium text-slate-800 dark:text-slate-100 mb-2">
+                            <a href="${article.url}" target="_blank" class="hover:text-primary-500 transition-colors">
+                                ${article.title}
+                            </a>
+                        </h4>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-1">${article.authors}</p>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">${article.journal}</p>
+                        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${article.abstract_ko}</p>
+                    </div>
+                `;
+            });
+            bodyHtml += '</div>';
+        }
+
+        document.getElementById('modal-body').innerHTML = bodyHtml;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    // Close Modal
+    closeBtn.addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    });
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    });
+
+    // Cancel Subscription Buttons (비활성화)
+    document.querySelectorAll('.cancel-subscription').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            const subscriptionId = this.dataset.id;
+            const card = this.closest('.group');
+            setLoading(this, true, '처리 중...');
+
+            try {
+                const response = await fetch(`/cancel/${subscriptionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    // 카드 상태 변경: 비활성화 스타일 적용
+                    card.classList.add('opacity-60');
+                    // 뱃지 변경
+                    const badge = card.querySelector('.absolute.top-4.right-4 span');
+                    if (badge) {
+                        badge.outerHTML = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-medium rounded-full">
+                                <span class="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>
+                                비활성
+                            </span>
+                        `;
+                    }
+                    // 버튼을 활성화 버튼으로 교체
+                    this.outerHTML = `
+                        <button type="button" class="activate-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors"
+                                data-id="${subscriptionId}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            활성화
+                        </button>
+                    `;
+                    // 새로 추가된 버튼에 이벤트 리스너 재등록
+                    attachActivateListener(card.querySelector('.activate-subscription'));
+                } else {
+                    showToast('비활성화에 실패했습니다.', 'error');
+                }
+            } catch (error) {
+                showToast('오류가 발생했습니다: ' + error.message, 'error');
+            } finally {
+                setLoading(this, false);
+            }
+        });
+    });
+
+    // Activate Subscription Buttons (활성화)
+    function attachActivateListener(btn) {
+        if (!btn) return;
+        btn.addEventListener('click', async function() {
+            const subscriptionId = this.dataset.id;
+            const card = this.closest('.group');
+            setLoading(this, true, '처리 중...');
+
+            try {
+                const response = await fetch(`/activate/${subscriptionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    // 카드 상태 변경: 활성화 스타일 적용
+                    card.classList.remove('opacity-60');
+                    // 뱃지 변경
+                    const badge = card.querySelector('.absolute.top-4.right-4 span');
+                    if (badge) {
+                        badge.outerHTML = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-medium rounded-full">
+                                <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                                활성
+                            </span>
+                        `;
+                    }
+                    // 버튼을 비활성화 버튼으로 교체
+                    this.outerHTML = `
+                        <button type="button" class="cancel-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors"
+                                data-id="${subscriptionId}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            비활성화
+                        </button>
+                    `;
+                    // 새로 추가된 버튼에 이벤트 리스너 재등록
+                    attachCancelListener(card.querySelector('.cancel-subscription'));
+                } else {
+                    showToast('활성화에 실패했습니다.', 'error');
+                }
+            } catch (error) {
+                showToast('오류가 발생했습니다: ' + error.message, 'error');
+            } finally {
+                setLoading(this, false);
+            }
+        });
+    }
+
+    function attachCancelListener(btn) {
+        if (!btn) return;
+        btn.addEventListener('click', async function() {
+            const subscriptionId = this.dataset.id;
+            const card = this.closest('.group');
+            setLoading(this, true, '처리 중...');
+
+            try {
+                const response = await fetch(`/cancel/${subscriptionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    card.classList.add('opacity-60');
+                    const badge = card.querySelector('.absolute.top-4.right-4 span');
+                    if (badge) {
+                        badge.outerHTML = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-medium rounded-full">
+                                <span class="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>
+                                비활성
+                            </span>
+                        `;
+                    }
+                    this.outerHTML = `
+                        <button type="button" class="activate-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors"
+                                data-id="${subscriptionId}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            활성화
+                        </button>
+                    `;
+                    attachActivateListener(card.querySelector('.activate-subscription'));
+                } else {
+                    showToast('비활성화에 실패했습니다.', 'error');
+                }
+            } catch (error) {
+                showToast('오류가 발생했습니다: ' + error.message, 'error');
+            } finally {
+                setLoading(this, false);
+            }
+        });
+    }
+
+    // 초기 활성화 버튼에 이벤트 리스너 등록
+    document.querySelectorAll('.activate-subscription').forEach(btn => {
+        attachActivateListener(btn);
+    });
+
+    // Delete Subscription with Custom Modal
+    const deleteModal = document.getElementById('delete-modal');
+    const deleteNameSpan = document.getElementById('delete-subscription-name');
+    const deleteCancelBtn = document.getElementById('delete-cancel-btn');
+    const deleteConfirmBtn = document.getElementById('delete-confirm-btn');
+    let pendingDeleteId = null;
+    let pendingDeleteCard = null;
+
+    document.querySelectorAll('.delete-subscription').forEach(btn => {
+        btn.addEventListener('click', function() {
+            pendingDeleteId = this.dataset.id;
+            pendingDeleteCard = this.closest('.group');
+            const subscriptionName = this.dataset.name;
+            deleteNameSpan.textContent = subscriptionName;
+            deleteModal.classList.remove('hidden');
+            deleteModal.classList.add('flex');
+        });
+    });
+
+    deleteCancelBtn.addEventListener('click', () => {
+        deleteModal.classList.add('hidden');
+        deleteModal.classList.remove('flex');
+        pendingDeleteId = null;
+        pendingDeleteCard = null;
+    });
+
+    deleteModal.addEventListener('click', (e) => {
+        if (e.target === deleteModal) {
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+            pendingDeleteId = null;
+            pendingDeleteCard = null;
+        }
+    });
+
+    deleteConfirmBtn.addEventListener('click', async function() {
+        if (!pendingDeleteId) return;
+
+        setLoading(this, true, '삭제 중...');
+
+        try {
+            const response = await fetch(`/delete/${pendingDeleteId}`, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showToast(data.message, 'success');
+                // 모달 닫기
+                deleteModal.classList.add('hidden');
+                deleteModal.classList.remove('flex');
+                // 카드 제거 애니메이션
+                if (pendingDeleteCard) {
+                    pendingDeleteCard.style.transition = 'all 0.3s ease-out';
+                    pendingDeleteCard.style.opacity = '0';
+                    pendingDeleteCard.style.transform = 'translateX(20px)';
+                    setTimeout(() => {
+                        pendingDeleteCard.remove();
+                        // 구독 개수 업데이트
+                        const countBadge = document.querySelector('.lg\\:col-span-3 .px-3.py-1');
+                        if (countBadge) {
+                            const currentCount = parseInt(countBadge.textContent) || 0;
+                            countBadge.textContent = `${Math.max(0, currentCount - 1)}개`;
+                        }
+                    }, 300);
+                }
+            } else {
+                showToast('삭제에 실패했습니다.', 'error');
+            }
+        } catch (error) {
+            showToast('오류가 발생했습니다: ' + error.message, 'error');
+        } finally {
+            setLoading(this, false);
+            pendingDeleteId = null;
+            pendingDeleteCard = null;
+        }
+    });
+});
+</script>
+{% endblock %}
