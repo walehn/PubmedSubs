@@ -6,7 +6,7 @@
 |------|-----|
 | SPEC ID | SPEC-LLM-MIGRATE-001 |
 | 제목 | AI 쿼리 모델 Ollama에서 llama.cpp 기반 gpt-oss-120b로 마이그레이션 |
-| 상태 | Planned |
+| 상태 | Completed |
 | 우선순위 | High |
 | 생성일 | 2026-01-13 |
 | 담당 | expert-backend |
