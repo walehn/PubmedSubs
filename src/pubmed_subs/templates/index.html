@@ -314,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const modal = document.getElementById('result-modal');
     const closeBtn = modal.querySelector('.close-btn');
 
-    // Generate Query
+    // Generate Query - SPEC-BUTTON-AJAX-001 Milestone 3
     generateBtn.addEventListener('click', async function() {
         const naturalQuery = document.getElementById('natural_query').value;
         if (!naturalQuery) {
@@ -322,111 +322,244 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        setLoading(generateBtn, true, 'AI 분석 중...');
+        // 중복 클릭 방지
+        if (generateBtn.disabled) return;
+
+        // 진행 상태 메시지 설정
+        const progressMessages = [
+            { time: 0, text: 'AI 분석 중...' },
+            { time: 5, text: '쿼리를 생성하고 있습니다...' },
+            { time: 15, text: 'AI 분석이 예상보다 오래 걸리고 있습니다...' },
+            { time: 30, text: '거의 완료되었습니다...' },
+            { time: 45, text: '잠시만 더 기다려주세요...' }
+        ];
+
+        const stopProgress = setLoadingWithProgress(generateBtn, true, 'AI 분석 중...', progressMessages);
+
+        // 쿼리 생성 함수 (재시도 가능)
+        const executeGenerateQuery = async () => {
+            try {
+                const formData = new FormData();
+                formData.append('natural_query', naturalQuery);
+
+                const data = await ajaxRequest('/generate-query', {
+                    method: 'POST',
+                    body: formData,
+                    timeout: 60000  // 60초 타임아웃
+                });
+
+                if (data.success) {
+                    document.getElementById('pubmed_query').value = data.pubmed_query;
+                    document.getElementById('query-explanation').textContent = data.explanation;
+                    queryResult.classList.remove('hidden');
+
+                    // Get article count (별도 타임아웃)
+                    try {
+                        const countForm = new FormData();
+                        countForm.append('pubmed_query', data.pubmed_query);
+                        const countData = await ajaxRequest('/preview-search', {
+                            method: 'POST',
+                            body: countForm,
+                            timeout: 15000  // 15초 타임아웃
+                        });
+                        if (countData.success) {
+                            document.querySelector('#search-count span').textContent =
+                                `총 ${countData.count.toLocaleString()}건의 논문이 검색됩니다.`;
+                        }
+                    } catch (countError) {
+                        console.warn('Article count fetch failed:', countError);
+                        // 카운트 실패는 무시
+                    }
+
+                    showToast('쿼리가 성공적으로 생성되었습니다!', 'success');
+                } else {
+                    throw new AjaxError(data.message || '쿼리 생성에 실패했습니다.');
+                }
+            } catch (error) {
+                console.error('Generate query error:', error);
+
+                if (error instanceof AjaxError && error.statusCode === 408) {
+                    // 타임아웃 시 재시도 옵션 제공
+                    showRetryableToast(
+                        'AI 쿼리 생성 시간이 초과되었습니다. 다시 시도하시겠습니까?',
+                        () => generateBtn.click(),
+                        'error'
+                    );
+                } else {
+                    showToast(error.message || '오류가 발생했습니다.', 'error');
+                }
+            } finally {
+                if (stopProgress) stopProgress();
+                setLoadingWithProgress(generateBtn, false);
+            }
+        };
+
+        await executeGenerateQuery();
+    });
+
+    // Run Now Button (in form) - SPEC-BUTTON-AJAX-001 Milestone 2
+    document.getElementById('run-now-btn').addEventListener('click', async function() {
+        const runNowBtn = this;
+        const submitBtn = subscriptionForm.querySelector('button[type="submit"]');
+        const generateBtnLocal = document.getElementById('generate-btn');
+
+        // 중복 클릭 방지
+        if (runNowBtn.disabled) return;
+
+        // 로딩 상태 설정 (100ms 이내 시각적 피드백)
+        const stopProgress = setLoadingWithProgress(runNowBtn, true, '구독 생성 및 실행 중...', [
+            { time: 0, text: '구독 생성 및 실행 중...' },
+            { time: 5, text: '구독을 저장하고 있습니다...' },
+            { time: 10, text: '논문을 검색하고 있습니다...' },
+            { time: 20, text: '거의 완료되었습니다...' }
+        ]);
+
+        // 관련 버튼들 비활성화
+        if (submitBtn) submitBtn.disabled = true;
+        if (generateBtnLocal) generateBtnLocal.disabled = true;
 
         try {
-            const formData = new FormData();
-            formData.append('natural_query', naturalQuery);
+            const formData = new FormData(subscriptionForm);
 
-            const response = await fetch('/generate-query', {
+            const data = await ajaxRequest('/subscribe', {
                 method: 'POST',
-                body: formData
+                body: formData,
+                timeout: 60000  // 60초 타임아웃
             });
 
-            const data = await response.json();
-
-            if (data.success) {
-                document.getElementById('pubmed_query').value = data.pubmed_query;
-                document.getElementById('query-explanation').textContent = data.explanation;
-                queryResult.classList.remove('hidden');
-
-                // Get article count
-                const countForm = new FormData();
-                countForm.append('pubmed_query', data.pubmed_query);
-                const countResponse = await fetch('/preview-search', {
-                    method: 'POST',
-                    body: countForm
-                });
-                const countData = await countResponse.json();
-                if (countData.success) {
-                    document.querySelector('#search-count span').textContent =
-                        `총 ${countData.count.toLocaleString()}건의 논문이 검색됩니다.`;
-                }
-
-                showToast('쿼리가 성공적으로 생성되었습니다!', 'success');
+            if (data.success || data.id) {
+                showToast('구독이 생성되고 실행되었습니다!', 'success');
+                setTimeout(() => window.location.reload(), 1000);
             } else {
-                showToast('쿼리 생성에 실패했습니다.', 'error');
+                throw new AjaxError(data.message || '구독 생성에 실패했습니다.');
             }
         } catch (error) {
-            showToast('오류가 발생했습니다: ' + error.message, 'error');
+            console.error('Run now error:', error);
+
+            if (error instanceof AjaxError && error.statusCode === 408) {
+                // 타임아웃 시 재시도 옵션 제공
+                showRetryableToast(
+                    error.message,
+                    () => runNowBtn.click(),
+                    'error'
+                );
+            } else {
+                showToast(error.message || '오류가 발생했습니다.', 'error');
+            }
         } finally {
-            setLoading(generateBtn, false);
+            // 로딩 상태 해제
+            if (stopProgress) stopProgress();
+            setLoadingWithProgress(runNowBtn, false);
+
+            // 관련 버튼들 활성화 복구
+            if (submitBtn) submitBtn.disabled = false;
+            if (generateBtnLocal) generateBtnLocal.disabled = false;
         }
     });
 
-    // Run Now Button (in form)
-    document.getElementById('run-now-btn').addEventListener('click', async function() {
-        const formData = new FormData(subscriptionForm);
-        const response = await fetch('/subscribe', {
-            method: 'POST',
-            body: formData
-        });
-
-        if (response.ok) {
-            window.location.reload();
-        }
-    });
-
-    // Subscribe Form Submit
+    // Subscribe Form Submit - SPEC-BUTTON-AJAX-001 Milestone 4
     subscriptionForm.addEventListener('submit', async function(e) {
         e.preventDefault();
 
-        const formData = new FormData(this);
         const submitBtn = this.querySelector('button[type="submit"]');
-        setLoading(submitBtn, true, '구독 중...');
+        const runNowBtnLocal = document.getElementById('run-now-btn');
+
+        // 중복 클릭 방지
+        if (submitBtn.disabled) return;
+
+        const stopProgress = setLoadingWithProgress(submitBtn, true, '구독 중...', [
+            { time: 0, text: '구독 중...' },
+            { time: 5, text: '구독을 저장하고 있습니다...' },
+            { time: 15, text: '거의 완료되었습니다...' }
+        ]);
+
+        // 관련 버튼 비활성화
+        if (runNowBtnLocal) runNowBtnLocal.disabled = true;
 
         try {
-            const response = await fetch('/subscribe', {
+            const formData = new FormData(this);
+
+            const data = await ajaxRequest('/subscribe', {
                 method: 'POST',
-                body: formData
+                body: formData,
+                timeout: 30000  // 30초 타임아웃
             });
 
-            if (response.ok) {
+            if (data.success || data.id) {
                 showToast('구독이 추가되었습니다!', 'success');
                 setTimeout(() => window.location.reload(), 1000);
             } else {
-                showToast('구독 추가에 실패했습니다.', 'error');
+                throw new AjaxError(data.message || '구독 추가에 실패했습니다.');
             }
         } catch (error) {
-            showToast('오류가 발생했습니다: ' + error.message, 'error');
+            console.error('Subscribe error:', error);
+
+            if (error instanceof AjaxError && error.statusCode === 408) {
+                showRetryableToast(
+                    '구독 요청 시간이 초과되었습니다.',
+                    () => subscriptionForm.dispatchEvent(new Event('submit', { cancelable: true })),
+                    'error'
+                );
+            } else {
+                showToast(error.message || '오류가 발생했습니다.', 'error');
+            }
         } finally {
-            setLoading(submitBtn, false);
+            if (stopProgress) stopProgress();
+            setLoadingWithProgress(submitBtn, false);
+
+            // 관련 버튼 활성화 복구
+            if (runNowBtnLocal) runNowBtnLocal.disabled = false;
         }
     });
 
-    // Run Subscription Buttons
+    // Run Subscription Buttons - SPEC-BUTTON-AJAX-001 Milestone 5
     document.querySelectorAll('.run-subscription').forEach(btn => {
         btn.addEventListener('click', async function() {
             const subscriptionId = this.dataset.id;
-            setLoading(this, true, '실행 중...');
+            const runBtn = this;
+
+            // 중복 클릭 방지
+            if (runBtn.disabled) return;
+
+            // 진행 상태 메시지 (AI 번역 포함으로 120초 타임아웃)
+            const progressMessages = [
+                { time: 0, text: '실행 중...' },
+                { time: 5, text: '논문을 검색하고 있습니다...' },
+                { time: 15, text: 'AI가 논문을 분석하고 있습니다...' },
+                { time: 30, text: '초록을 번역하고 있습니다...' },
+                { time: 60, text: '거의 완료되었습니다...' },
+                { time: 90, text: '마무리 중입니다...' }
+            ];
+
+            const stopProgress = setLoadingWithProgress(runBtn, true, '실행 중...', progressMessages);
 
             try {
-                const response = await fetch(`/run-now/${subscriptionId}`, {
-                    method: 'POST'
+                const data = await ajaxRequest(`/run-now/${subscriptionId}`, {
+                    method: 'POST',
+                    timeout: 120000  // 120초 타임아웃 (AI 번역 포함)
                 });
-
-                const data = await response.json();
 
                 if (data.success) {
                     showModal('검색 완료', data.message, data.articles);
                     showToast(data.message, 'success');
                 } else {
-                    showToast('실행에 실패했습니다.', 'error');
+                    throw new AjaxError(data.message || '실행에 실패했습니다.');
                 }
             } catch (error) {
-                showToast('오류가 발생했습니다: ' + error.message, 'error');
+                console.error('Run subscription error:', error);
+
+                if (error instanceof AjaxError && error.statusCode === 408) {
+                    showRetryableToast(
+                        '구독 실행 시간이 초과되었습니다. AI 번역에 시간이 오래 걸릴 수 있습니다.',
+                        () => runBtn.click(),
+                        'error'
+                    );
+                } else {
+                    showToast(error.message || '오류가 발생했습니다.', 'error');
+                }
             } finally {
-                setLoading(this, false);
+                if (stopProgress) stopProgress();
+                setLoadingWithProgress(runBtn, false);
             }
         });
     });

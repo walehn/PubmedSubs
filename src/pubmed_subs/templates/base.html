@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PubMed 자동 검색{% endblock %}</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        },
+                        accent: {
+                            50: '#fdf4ff',
+                            100: '#fae8ff',
+                            200: '#f5d0fe',
+                            300: '#f0abfc',
+                            400: '#e879f9',
+                            500: '#d946ef',
+                            600: '#c026d3',
+                            700: '#a21caf',
+                            800: '#86198f',
+                            900: '#701a75',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 2s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        shimmer: {
+                            '0%': { backgroundPosition: '-200% 0' },
+                            '100%': { backgroundPosition: '200% 0' },
+                        }
+                    },
+                    backdropBlur: {
+                        xs: '2px',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Custom Styles -->
+    <style>
+        /* Glassmorphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .dark .glass {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Gradient Text */
+        .gradient-text {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #d946ef 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Gradient Background */
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        /* Mesh Gradient */
+        .mesh-gradient {
+            background-color: #f8fafc;
+            background-image:
+                radial-gradient(at 40% 20%, hsla(228, 83%, 65%, 0.3) 0px, transparent 50%),
+                radial-gradient(at 80% 0%, hsla(280, 65%, 55%, 0.2) 0px, transparent 50%),
+                radial-gradient(at 0% 50%, hsla(220, 65%, 65%, 0.2) 0px, transparent 50%),
+                radial-gradient(at 80% 50%, hsla(340, 65%, 55%, 0.15) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, hsla(220, 75%, 55%, 0.2) 0px, transparent 50%);
+        }
+
+        .dark .mesh-gradient {
+            background-color: #0f172a;
+            background-image:
+                radial-gradient(at 40% 20%, hsla(228, 83%, 45%, 0.3) 0px, transparent 50%),
+                radial-gradient(at 80% 0%, hsla(280, 65%, 35%, 0.2) 0px, transparent 50%),
+                radial-gradient(at 0% 50%, hsla(220, 65%, 35%, 0.2) 0px, transparent 50%);
+        }
+
+        /* Shimmer Loading */
+        .shimmer {
+            background: linear-gradient(90deg,
+                rgba(255,255,255,0) 0%,
+                rgba(255,255,255,0.4) 50%,
+                rgba(255,255,255,0) 100%);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite;
+        }
+
+        .dark .shimmer {
+            background: linear-gradient(90deg,
+                rgba(255,255,255,0) 0%,
+                rgba(255,255,255,0.1) 50%,
+                rgba(255,255,255,0) 100%);
+            background-size: 200% 100%;
+        }
+
+        /* Smooth transitions */
+        * {
+            transition-property: background-color, border-color, color, fill, stroke;
+            transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+            transition-duration: 150ms;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+
+    {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen mesh-gradient font-sans text-slate-800 dark:text-slate-100 transition-colors duration-300">
+    <!-- Dark Mode Toggle -->
+    <button id="theme-toggle"
+            class="fixed top-4 right-4 z-50 p-3 rounded-full glass shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-300">
+        <svg id="sun-icon" class="w-5 h-5 text-amber-500 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+        <svg id="moon-icon" class="w-5 h-5 text-slate-700 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+        </svg>
+    </button>
+
+    <!-- Header -->
+    <header class="relative overflow-hidden">
+        <div class="absolute inset-0 gradient-bg opacity-90"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-primary-600/50 to-accent-600/50"></div>
+        <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+            <div class="flex items-center gap-4">
+                <div class="p-3 bg-white/20 rounded-2xl backdrop-blur-sm">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-white">
+                        <a href="/" class="hover:opacity-90 transition-opacity">PubMed 자동 검색</a>
+                    </h1>
+                    <p class="text-white/80 text-sm sm:text-base mt-1">
+                        의료 전문가를 위한 AI 기반 논문 알림 서비스
+                    </p>
+                </div>
+            </div>
+        </div>
+        <!-- Decorative blobs -->
+        <div class="absolute -bottom-6 left-1/4 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
+        <div class="absolute -top-6 right-1/4 w-24 h-24 bg-accent-400/20 rounded-full blur-2xl"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-200/50 dark:border-slate-700/50 backdrop-blur-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+                <p class="text-slate-500 dark:text-slate-400 text-sm">
+                    &copy; 2024 PubMed 자동 검색 시스템
+                </p>
+                <p class="text-slate-500 dark:text-slate-400 text-sm">
+                    Made with <span class="text-red-500">❤</span> by Hokun Kim, M.D., Ph.D.
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- Base Scripts -->
+    <script>
+        // ========================================
+        // AJAX 유틸리티 함수 (SPEC-BUTTON-AJAX-001)
+        // ========================================
+
+        /**
+         * AjaxError - 커스텀 AJAX 에러 클래스
+         * @param {string} message - 에러 메시지
+         * @param {number} statusCode - HTTP 상태 코드
+         * @param {Object} response - 서버 응답 객체
+         */
+        class AjaxError extends Error {
+            constructor(message, statusCode = 0, response = null) {
+                super(message);
+                this.name = 'AjaxError';
+                this.statusCode = statusCode;
+                this.response = response;
+            }
+        }
+
+        /**
+         * getStatusMessage - HTTP 상태 코드에 대한 한국어 메시지 반환
+         * @param {number} statusCode - HTTP 상태 코드
+         * @returns {string} 한국어 에러 메시지
+         */
+        function getStatusMessage(statusCode) {
+            const messages = {
+                400: '잘못된 요청입니다. 입력 값을 확인해주세요.',
+                401: '인증이 필요합니다. 다시 로그인해주세요.',
+                403: '접근 권한이 없습니다.',
+                404: '요청한 리소스를 찾을 수 없습니다.',
+                408: '요청 시간이 초과되었습니다. 다시 시도해주세요.',
+                422: '입력 값이 올바르지 않습니다.',
+                429: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+                500: '서버 내부 오류가 발생했습니다.',
+                502: '서버 게이트웨이 오류입니다.',
+                503: '서비스를 일시적으로 사용할 수 없습니다.',
+                504: '서버 응답 시간이 초과되었습니다.'
+            };
+            return messages[statusCode] || `오류가 발생했습니다. (코드: ${statusCode})`;
+        }
+
+        /**
+         * ajaxRequest - 표준 AJAX 래퍼 함수
+         * @param {string} url - 요청 URL
+         * @param {Object} options - 요청 옵션
+         * @param {string} options.method - HTTP 메서드 (기본: 'GET')
+         * @param {Object|FormData} options.body - 요청 본문
+         * @param {Object} options.headers - 요청 헤더
+         * @param {number} options.timeout - 타임아웃 (ms, 기본: 30000)
+         * @param {Function} options.onProgress - 진행 상태 콜백 (elapsedSeconds)
+         * @returns {Promise<Object>} 응답 데이터
+         */
+        async function ajaxRequest(url, options = {}) {
+            const {
+                method = 'GET',
+                body = null,
+                headers = {},
+                timeout = 30000,
+                onProgress = null
+            } = options;
+
+            // AbortController for timeout
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+            // Progress tracking
+            let progressInterval = null;
+            const startTime = Date.now();
+
+            if (onProgress && typeof onProgress === 'function') {
+                progressInterval = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    onProgress(elapsed);
+                }, 1000);
+            }
+
+            try {
+                const fetchOptions = {
+                    method,
+                    signal: controller.signal,
+                    headers: { ...headers }
+                };
+
+                if (body) {
+                    if (body instanceof FormData) {
+                        fetchOptions.body = body;
+                    } else {
+                        fetchOptions.headers['Content-Type'] = 'application/json';
+                        fetchOptions.body = JSON.stringify(body);
+                    }
+                }
+
+                const response = await fetch(url, fetchOptions);
+
+                if (!response.ok) {
+                    let errorMessage = getStatusMessage(response.status);
+                    let errorData = null;
+
+                    try {
+                        errorData = await response.json();
+                        if (errorData.detail) {
+                            errorMessage = errorData.detail;
+                        } else if (errorData.message) {
+                            errorMessage = errorData.message;
+                        }
+                    } catch (e) {
+                        // JSON 파싱 실패 시 기본 메시지 사용
+                    }
+
+                    throw new AjaxError(errorMessage, response.status, errorData);
+                }
+
+                return await response.json();
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    throw new AjaxError(
+                        '요청 시간이 초과되었습니다. 네트워크 상태를 확인하고 다시 시도해주세요.',
+                        408
+                    );
+                }
+                if (error instanceof AjaxError) {
+                    throw error;
+                }
+                throw new AjaxError(
+                    error.message || '네트워크 오류가 발생했습니다.',
+                    0
+                );
+            } finally {
+                clearTimeout(timeoutId);
+                if (progressInterval) {
+                    clearInterval(progressInterval);
+                }
+            }
+        }
+
+        /**
+         * showRetryableToast - 재시도 버튼이 포함된 Toast 표시
+         * @param {string} message - 표시할 메시지
+         * @param {Function} onRetry - 재시도 버튼 클릭 시 콜백
+         * @param {string} type - Toast 유형 (기본: 'error')
+         * @param {number} duration - 표시 시간 (ms, 기본: 10000)
+         */
+        function showRetryableToast(message, onRetry, type = 'error', duration = 10000) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'bg-emerald-500',
+                error: 'bg-red-500',
+                warning: 'bg-amber-500',
+                info: 'bg-blue-500'
+            };
+
+            const icons = {
+                success: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>',
+                error: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>',
+                warning: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>',
+                info: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'
+            };
+
+            toast.className = `flex flex-col gap-2 px-4 py-3 rounded-xl shadow-lg ${colors[type]} text-white transform translate-x-full opacity-0 transition-all duration-300`;
+            toast.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        ${icons[type]}
+                    </svg>
+                    <span class="text-sm font-medium flex-1">${message}</span>
+                    <button class="toast-close p-1 hover:bg-white/20 rounded transition-colors" aria-label="닫기">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                <button class="retry-btn w-full py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors">
+                    재시도
+                </button>
+            `;
+
+            container.appendChild(toast);
+
+            // 애니메이션 트리거
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            // 닫기 버튼 이벤트
+            const closeBtn = toast.querySelector('.toast-close');
+            closeBtn.addEventListener('click', () => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            });
+
+            // 재시도 버튼 이벤트
+            const retryBtn = toast.querySelector('.retry-btn');
+            retryBtn.addEventListener('click', () => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                    if (typeof onRetry === 'function') {
+                        onRetry();
+                    }
+                }, 300);
+            });
+
+            // 자동 제거
+            const autoRemoveTimeout = setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+
+            // 마우스 오버 시 자동 제거 중지
+            toast.addEventListener('mouseenter', () => {
+                clearTimeout(autoRemoveTimeout);
+            });
+        }
+
+        /**
+         * setLoadingWithProgress - 진행 상태 메시지를 포함한 로딩 상태 설정
+         * @param {HTMLElement} element - 버튼 요소
+         * @param {boolean} isLoading - 로딩 상태
+         * @param {string} loadingText - 로딩 텍스트
+         * @param {Array<Object>} progressMessages - 시간별 진행 메시지 [{time: 초, text: '메시지'}]
+         * @returns {Function|null} 진행 상태 업데이트 중지 함수
+         */
+        function setLoadingWithProgress(element, isLoading, loadingText = '처리 중...', progressMessages = []) {
+            if (isLoading) {
+                element.dataset.originalText = element.innerHTML;
+                element.dataset.originalAriaLabel = element.getAttribute('aria-label') || '';
+                element.disabled = true;
+                element.setAttribute('aria-busy', 'true');
+
+                const updateLoadingText = (text) => {
+                    element.innerHTML = `
+                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        ${text}
+                    `;
+                };
+
+                updateLoadingText(loadingText);
+
+                // 진행 상태 메시지가 있으면 타이머 설정
+                if (progressMessages.length > 0) {
+                    const startTime = Date.now();
+                    const progressInterval = setInterval(() => {
+                        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+
+                        // 해당 시간에 맞는 메시지 찾기 (역순으로 검색하여 가장 큰 시간 찾기)
+                        for (let i = progressMessages.length - 1; i >= 0; i--) {
+                            if (elapsed >= progressMessages[i].time) {
+                                updateLoadingText(progressMessages[i].text);
+                                break;
+                            }
+                        }
+                    }, 1000);
+
+                    // 중지 함수 저장
+                    element.dataset.progressInterval = progressInterval;
+
+                    return () => {
+                        clearInterval(progressInterval);
+                        delete element.dataset.progressInterval;
+                    };
+                }
+            } else {
+                // 진행 상태 타이머 정리
+                if (element.dataset.progressInterval) {
+                    clearInterval(parseInt(element.dataset.progressInterval));
+                    delete element.dataset.progressInterval;
+                }
+
+                element.disabled = false;
+                element.setAttribute('aria-busy', 'false');
+                element.innerHTML = element.dataset.originalText || element.innerHTML;
+
+                if (element.dataset.originalAriaLabel) {
+                    element.setAttribute('aria-label', element.dataset.originalAriaLabel);
+                } else {
+                    element.removeAttribute('aria-label');
+                }
+            }
+
+            return null;
+        }
+
+        // Dark Mode Toggle
+        const themeToggle = document.getElementById('theme-toggle');
+
+        // Check for saved preference or system preference
+        if (localStorage.getItem('theme') === 'dark' ||
+            (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme',
+                document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+            );
+        });
+
+        // Toast Notification System
+        function showToast(message, type = 'info', duration = 4000) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'bg-emerald-500',
+                error: 'bg-red-500',
+                warning: 'bg-amber-500',
+                info: 'bg-blue-500'
+            };
+
+            const icons = {
+                success: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>',
+                error: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>',
+                warning: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>',
+                info: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'
+            };
+
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg ${colors[type]} text-white transform translate-x-full opacity-0 transition-all duration-300`;
+            toast.innerHTML = `
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    ${icons[type]}
+                </svg>
+                <span class="text-sm font-medium">${message}</span>
+            `;
+
+            container.appendChild(toast);
+
+            // Trigger animation
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            // Auto remove
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+
+        // Loading State Helper
+        function setLoading(element, isLoading, loadingText = '처리 중...') {
+            if (isLoading) {
+                element.dataset.originalText = element.innerHTML;
+                element.disabled = true;
+                element.innerHTML = `
+                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    ${loadingText}
+                `;
+            } else {
+                element.disabled = false;
+                element.innerHTML = element.dataset.originalText || element.innerHTML;
+            }
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
