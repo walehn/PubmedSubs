@@ -1,0 +1,324 @@
+"""API 라우트 테스트
+
+SPEC-BUTTON-FORM-001: Form 버튼을 AJAX로 변환
+- Cancel, Activate, Delete 엔드포인트의 JSON 응답 테스트
+- Accept 헤더 기반 응답 형식 분기 테스트
+"""
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from pubmed_subs.api.routes import router
+from pubmed_subs.models.database import Base, get_db
+from pubmed_subs.models.subscription import Subscription
+
+
+# 테스트용 인메모리 데이터베이스 엔진
+test_engine = create_async_engine(
+    "sqlite+aiosqlite:///:memory:",
+    echo=False,
+    future=True,
+)
+
+# 테스트용 세션 팩토리
+test_async_session = async_sessionmaker(
+    test_engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+)
+
+
+async def override_get_db():
+    """테스트용 데이터베이스 세션 의존성 오버라이드"""
+    async with test_async_session() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+@pytest.fixture(autouse=True)
+async def setup_database():
+    """테스트 전후 데이터베이스 초기화"""
+    # 테이블 생성
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    yield
+
+    # 테이블 삭제
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+
+@pytest.fixture
+async def db_session():
+    """테스트용 데이터베이스 세션"""
+    async with test_async_session() as session:
+        yield session
+
+
+@pytest.fixture
+async def sample_subscription(db_session: AsyncSession):
+    """테스트용 샘플 구독 생성"""
+    subscription = Subscription(
+        name="테스트 구독",
+        email="test@example.com",
+        natural_query="AI 연구 논문",
+        pubmed_query="artificial intelligence[tiab]",
+        is_active=True,
+    )
+    db_session.add(subscription)
+    await db_session.commit()
+    await db_session.refresh(subscription)
+    return subscription
+
+
+@pytest.fixture
+async def inactive_subscription(db_session: AsyncSession):
+    """테스트용 비활성 구독 생성"""
+    subscription = Subscription(
+        name="비활성 구독",
+        email="inactive@example.com",
+        natural_query="비활성 테스트",
+        pubmed_query="test[tiab]",
+        is_active=False,
+    )
+    db_session.add(subscription)
+    await db_session.commit()
+    await db_session.refresh(subscription)
+    return subscription
+
+
+@pytest.fixture
+async def client():
+    """테스트용 HTTP 클라이언트"""
+    from pubmed_subs.main import create_app
+
+    app = create_app()
+    app.dependency_overrides[get_db] = override_get_db
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        yield ac
+
+
+class TestCancelSubscription:
+    """구독 취소(비활성화) 엔드포인트 테스트"""
+
+    @pytest.mark.asyncio
+    async def test_cancel_returns_json_with_accept_header(
+        self, client: AsyncClient, sample_subscription: Subscription
+    ):
+        """Accept: application/json 헤더로 요청 시 JSON 응답 반환"""
+        response = await client.post(
+            f"/cancel/{sample_subscription.id}", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "message" in data
+        assert "비활성화" in data["message"]
+
+    @pytest.mark.asyncio
+    async def test_cancel_returns_redirect_without_accept_header(
+        self, client: AsyncClient, sample_subscription: Subscription
+    ):
+        """Accept 헤더 없이 요청 시 리다이렉트 응답 반환"""
+        response = await client.post(
+            f"/cancel/{sample_subscription.id}", follow_redirects=False
+        )
+
+        assert response.status_code == 303
+        assert response.headers["location"] == "/"
+
+    @pytest.mark.asyncio
+    async def test_cancel_not_found(self, client: AsyncClient):
+        """존재하지 않는 구독 취소 시 404 에러"""
+        response = await client.post(
+            "/cancel/99999", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_cancel_updates_subscription_status(
+        self,
+        client: AsyncClient,
+        sample_subscription: Subscription,
+        db_session: AsyncSession,
+    ):
+        """구독 취소 시 is_active가 False로 변경됨"""
+        # 취소 요청
+        response = await client.post(
+            f"/cancel/{sample_subscription.id}", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 200
+
+        # DB에서 확인 (새 세션 사용)
+        async with test_async_session() as new_session:
+            result = await new_session.execute(
+                select(Subscription).where(Subscription.id == sample_subscription.id)
+            )
+            updated_sub = result.scalar_one()
+            assert updated_sub.is_active is False
+
+
+class TestActivateSubscription:
+    """구독 활성화 엔드포인트 테스트"""
+
+    @pytest.mark.asyncio
+    async def test_activate_returns_json_with_accept_header(
+        self, client: AsyncClient, inactive_subscription: Subscription
+    ):
+        """Accept: application/json 헤더로 요청 시 JSON 응답 반환"""
+        response = await client.post(
+            f"/activate/{inactive_subscription.id}",
+            headers={"Accept": "application/json"},
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "message" in data
+        assert "활성화" in data["message"]
+
+    @pytest.mark.asyncio
+    async def test_activate_returns_redirect_without_accept_header(
+        self, client: AsyncClient, inactive_subscription: Subscription
+    ):
+        """Accept 헤더 없이 요청 시 리다이렉트 응답 반환"""
+        response = await client.post(
+            f"/activate/{inactive_subscription.id}", follow_redirects=False
+        )
+
+        assert response.status_code == 303
+        assert response.headers["location"] == "/"
+
+    @pytest.mark.asyncio
+    async def test_activate_not_found(self, client: AsyncClient):
+        """존재하지 않는 구독 활성화 시 404 에러"""
+        response = await client.post(
+            "/activate/99999", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_activate_updates_subscription_status(
+        self, client: AsyncClient, inactive_subscription: Subscription
+    ):
+        """구독 활성화 시 is_active가 True로 변경됨"""
+        # 활성화 요청
+        response = await client.post(
+            f"/activate/{inactive_subscription.id}",
+            headers={"Accept": "application/json"},
+        )
+
+        assert response.status_code == 200
+
+        # DB에서 확인 (새 세션 사용)
+        async with test_async_session() as new_session:
+            result = await new_session.execute(
+                select(Subscription).where(Subscription.id == inactive_subscription.id)
+            )
+            updated_sub = result.scalar_one()
+            assert updated_sub.is_active is True
+
+
+class TestDeleteSubscription:
+    """구독 삭제 엔드포인트 테스트"""
+
+    @pytest.mark.asyncio
+    async def test_delete_returns_json_with_accept_header(
+        self, client: AsyncClient, sample_subscription: Subscription
+    ):
+        """Accept: application/json 헤더로 요청 시 JSON 응답 반환"""
+        response = await client.post(
+            f"/delete/{sample_subscription.id}", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "message" in data
+        assert "삭제" in data["message"]
+
+    @pytest.mark.asyncio
+    async def test_delete_returns_redirect_without_accept_header(
+        self, client: AsyncClient, sample_subscription: Subscription
+    ):
+        """Accept 헤더 없이 요청 시 리다이렉트 응답 반환"""
+        response = await client.post(
+            f"/delete/{sample_subscription.id}", follow_redirects=False
+        )
+
+        assert response.status_code == 303
+        assert response.headers["location"] == "/"
+
+    @pytest.mark.asyncio
+    async def test_delete_not_found(self, client: AsyncClient):
+        """존재하지 않는 구독 삭제 시 404 에러"""
+        response = await client.post(
+            "/delete/99999", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_delete_removes_subscription_from_database(
+        self, client: AsyncClient, sample_subscription: Subscription
+    ):
+        """구독 삭제 시 데이터베이스에서 완전히 제거됨"""
+        subscription_id = sample_subscription.id
+
+        # 삭제 요청
+        response = await client.post(
+            f"/delete/{subscription_id}", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 200
+
+        # DB에서 확인 (새 세션 사용)
+        async with test_async_session() as new_session:
+            result = await new_session.execute(
+                select(Subscription).where(Subscription.id == subscription_id)
+            )
+            deleted_sub = result.scalar_one_or_none()
+            assert deleted_sub is None
+
+
+class TestAcceptHeaderBehavior:
+    """Accept 헤더에 따른 응답 형식 분기 테스트"""
+
+    @pytest.mark.asyncio
+    async def test_json_response_content_type(
+        self, client: AsyncClient, sample_subscription: Subscription
+    ):
+        """JSON 응답 시 Content-Type이 application/json"""
+        response = await client.post(
+            f"/cancel/{sample_subscription.id}", headers={"Accept": "application/json"}
+        )
+
+        assert response.status_code == 200
+        assert "application/json" in response.headers["content-type"]
+
+    @pytest.mark.asyncio
+    async def test_html_accept_header_returns_redirect(
+        self, client: AsyncClient, inactive_subscription: Subscription
+    ):
+        """Accept: text/html 헤더로 요청 시 리다이렉트"""
+        response = await client.post(
+            f"/activate/{inactive_subscription.id}",
+            headers={"Accept": "text/html"},
+            follow_redirects=False,
+        )
+
+        assert response.status_code == 303
