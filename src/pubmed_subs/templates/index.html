@@ -74,8 +74,9 @@
                         <label for="pubmed_query" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                             생성된 PubMed 쿼리
                         </label>
-                        <textarea id="pubmed_query" name="pubmed_query" rows="3" readonly
-                                  class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-mono text-sm"></textarea>
+                        <textarea id="pubmed_query" name="pubmed_query" rows="3"
+                                  placeholder="AI가 생성한 쿼리를 확인하고 필요시 수정하세요"
+                                  class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all"></textarea>
                     </div>
 
                     <div class="flex items-start gap-2 p-3 bg-primary-50 dark:bg-primary-900/30 rounded-xl">
@@ -94,17 +95,25 @@
                         <span></span>
                     </div>
 
-                    <div class="flex gap-3">
+                    <div class="flex flex-wrap gap-3">
                         <button type="button" id="run-now-btn"
-                                class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold shadow-lg shadow-amber-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
+                                class="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold shadow-lg shadow-amber-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M13 10V3L4 14h7v7l9-11h-7z"/>
                             </svg>
                             즉시 실행
                         </button>
+                        <button type="button" id="send-email-btn"
+                                class="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold shadow-lg shadow-indigo-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                            </svg>
+                            이메일 발송
+                        </button>
                         <button type="submit"
-                                class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold shadow-lg shadow-emerald-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
+                                class="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-semibold shadow-lg shadow-emerald-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -397,21 +406,30 @@ document.addEventListener('DOMContentLoaded', function() {
         await executeGenerateQuery();
     });
 
-    // Run Now Button (in form) - SPEC-BUTTON-AJAX-001 Milestone 2
+    // Run Now Button (in form) - SPEC-RUNNOW-FIX-001
+    // 구독을 생성하지 않고 즉시 검색만 수행
     document.getElementById('run-now-btn').addEventListener('click', async function() {
         const runNowBtn = this;
         const submitBtn = subscriptionForm.querySelector('button[type="submit"]');
         const generateBtnLocal = document.getElementById('generate-btn');
+        const pubmedQuery = document.getElementById('pubmed_query').value;
+
+        // PubMed 쿼리 확인
+        if (!pubmedQuery) {
+            showToast('먼저 AI 쿼리 생성을 실행해주세요.', 'warning');
+            return;
+        }
 
         // 중복 클릭 방지
         if (runNowBtn.disabled) return;
 
-        // 로딩 상태 설정 (100ms 이내 시각적 피드백)
-        const stopProgress = setLoadingWithProgress(runNowBtn, true, '구독 생성 및 실행 중...', [
-            { time: 0, text: '구독 생성 및 실행 중...' },
-            { time: 5, text: '구독을 저장하고 있습니다...' },
-            { time: 10, text: '논문을 검색하고 있습니다...' },
-            { time: 20, text: '거의 완료되었습니다...' }
+        // 로딩 상태 설정 (AI 번역 포함으로 시간이 걸림)
+        const stopProgress = setLoadingWithProgress(runNowBtn, true, '검색 중...', [
+            { time: 0, text: '검색 중...' },
+            { time: 5, text: '논문을 검색하고 있습니다...' },
+            { time: 15, text: 'AI가 논문을 분석하고 있습니다...' },
+            { time: 30, text: '초록을 번역하고 있습니다...' },
+            { time: 60, text: '거의 완료되었습니다...' }
         ]);
 
         // 관련 버튼들 비활성화
@@ -419,27 +437,29 @@ document.addEventListener('DOMContentLoaded', function() {
         if (generateBtnLocal) generateBtnLocal.disabled = true;
 
         try {
-            const formData = new FormData(subscriptionForm);
+            const formData = new FormData();
+            formData.append('pubmed_query', pubmedQuery);
 
-            const data = await ajaxRequest('/subscribe', {
+            // /search-once 엔드포인트 호출 (구독 생성 없이 검색만)
+            const data = await ajaxRequest('/search-once', {
                 method: 'POST',
                 body: formData,
-                timeout: 60000  // 60초 타임아웃
+                timeout: 120000  // 120초 타임아웃 (AI 번역 포함)
             });
 
-            if (data.success || data.id) {
-                showToast('구독이 생성되고 실행되었습니다!', 'success');
-                setTimeout(() => window.location.reload(), 1000);
+            if (data.success) {
+                showModal('즉시 검색 결과', data.message, data.articles);
+                showToast(data.message, 'success');
             } else {
-                throw new AjaxError(data.message || '구독 생성에 실패했습니다.');
+                throw new AjaxError(data.message || '검색에 실패했습니다.');
             }
         } catch (error) {
-            console.error('Run now error:', error);
+            console.error('Search once error:', error);
 
             if (error instanceof AjaxError && error.statusCode === 408) {
                 // 타임아웃 시 재시도 옵션 제공
                 showRetryableToast(
-                    error.message,
+                    'AI 번역에 시간이 오래 걸리고 있습니다. 다시 시도하시겠습니까?',
                     () => runNowBtn.click(),
                     'error'
                 );
@@ -453,6 +473,104 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // 관련 버튼들 활성화 복구
             if (submitBtn) submitBtn.disabled = false;
+            if (generateBtnLocal) generateBtnLocal.disabled = false;
+        }
+    });
+
+    // Send Email Once Button - SPEC-EMAIL-BUTTON-001
+    // 구독을 생성하지 않고 검색 결과를 이메일로 발송
+    document.getElementById('send-email-btn').addEventListener('click', async function() {
+        const sendEmailBtn = this;
+        const submitBtn = subscriptionForm.querySelector('button[type="submit"]');
+        const runNowBtnLocal = document.getElementById('run-now-btn');
+        const generateBtnLocal = document.getElementById('generate-btn');
+        const pubmedQuery = document.getElementById('pubmed_query').value;
+        const email = document.getElementById('email').value;
+
+        // PubMed 쿼리 확인
+        if (!pubmedQuery) {
+            showToast('먼저 AI 쿼리 생성을 실행해주세요.', 'warning');
+            return;
+        }
+
+        // 이메일 확인
+        if (!email) {
+            showToast('이메일 주소를 입력해주세요.', 'warning');
+            return;
+        }
+
+        // 이메일 형식 검증
+        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        if (!emailRegex.test(email)) {
+            showToast('유효한 이메일 주소를 입력해주세요.', 'warning');
+            return;
+        }
+
+        // 중복 클릭 방지
+        if (sendEmailBtn.disabled) return;
+
+        // 로딩 상태 설정 (AI 번역 포함으로 시간이 걸림)
+        const stopProgress = setLoadingWithProgress(sendEmailBtn, true, '처리 중...', [
+            { time: 0, text: '처리 중...' },
+            { time: 5, text: '논문을 검색하고 있습니다...' },
+            { time: 15, text: 'AI가 논문을 분석하고 있습니다...' },
+            { time: 30, text: '초록을 번역하고 있습니다...' },
+            { time: 60, text: '이메일을 발송하고 있습니다...' },
+            { time: 90, text: '거의 완료되었습니다...' }
+        ]);
+
+        // 관련 버튼들 비활성화
+        if (submitBtn) submitBtn.disabled = true;
+        if (runNowBtnLocal) runNowBtnLocal.disabled = true;
+        if (generateBtnLocal) generateBtnLocal.disabled = true;
+
+        try {
+            const formData = new FormData();
+            formData.append('pubmed_query', pubmedQuery);
+            formData.append('email', email);
+
+            // /send-email-once 엔드포인트 호출 (구독 생성 없이 이메일 발송)
+            const data = await ajaxRequest('/send-email-once', {
+                method: 'POST',
+                body: formData,
+                timeout: 120000  // 120초 타임아웃 (AI 번역 포함)
+            });
+
+            if (data.success) {
+                if (data.email_sent) {
+                    showModal('이메일 발송 완료', data.message, data.articles);
+                    showToast(data.message, 'success');
+                } else {
+                    // 검색 결과는 있지만 이메일 발송 안 함 (결과 없음 등)
+                    showModal('검색 완료', data.message, data.articles);
+                    showToast(data.message, 'info');
+                }
+            } else {
+                throw new AjaxError(data.message || '이메일 발송에 실패했습니다.');
+            }
+        } catch (error) {
+            console.error('Send email error:', error);
+
+            if (error instanceof AjaxError && error.statusCode === 408) {
+                // 타임아웃 시 재시도 옵션 제공
+                showRetryableToast(
+                    'AI 번역에 시간이 오래 걸리고 있습니다. 다시 시도하시겠습니까?',
+                    () => sendEmailBtn.click(),
+                    'error'
+                );
+            } else if (error instanceof AjaxError && error.statusCode === 422) {
+                showToast('입력 값을 확인해주세요. 이메일 주소가 올바른지 확인해주세요.', 'warning');
+            } else {
+                showToast(error.message || '오류가 발생했습니다.', 'error');
+            }
+        } finally {
+            // 로딩 상태 해제
+            if (stopProgress) stopProgress();
+            setLoadingWithProgress(sendEmailBtn, false);
+
+            // 관련 버튼들 활성화 복구
+            if (submitBtn) submitBtn.disabled = false;
+            if (runNowBtnLocal) runNowBtnLocal.disabled = false;
             if (generateBtnLocal) generateBtnLocal.disabled = false;
         }
     });

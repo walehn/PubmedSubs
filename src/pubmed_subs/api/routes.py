@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -18,6 +19,27 @@ from pubmed_subs.models.subscription import Article, SearchHistory, Subscription
 from pubmed_subs.services.ollama_service import OllamaService
 from pubmed_subs.services.pubmed_service import PubMedService
 from pubmed_subs.services.scheduler_service import SchedulerService
+
+
+@dataclass
+class EmailArticle:
+    """이메일 발송용 논문 데이터 클래스 (DB 저장 없이 사용)"""
+
+    pmid: str
+    title: str
+    authors: str
+    journal: str
+    pub_date: str
+    abstract_en: str | None
+    abstract_ko: str | None
+    doi: str | None
+    url: str
+
+    @property
+    def pubmed_url(self) -> str:
+        """PubMed URL 반환 (EmailService 호환용)"""
+        return self.url
+
 
 router = APIRouter()
 templates = Jinja2Templates(directory="src/pubmed_subs/templates")
@@ -83,6 +105,181 @@ async def preview_search(
         raise HTTPException(status_code=500, detail=f"검색 실패: {str(e)}") from e
 
 
+@router.post("/search-once")
+async def search_once(
+    pubmed_query: str = Form(...),
+):
+    """즉시 검색 실행 (구독 생성 없이)
+
+    SPEC-RUNNOW-FIX-001: 구독을 생성하지 않고 검색만 수행합니다.
+    검색 결과는 DB에 저장되지 않으며, AI 번역과 함께 반환됩니다.
+    """
+    try:
+        # PubMed 검색 (최대 5개)
+        pmids = await pubmed_service.search(query=pubmed_query, max_results=5)
+
+        if not pmids:
+            return {
+                "success": True,
+                "message": "검색 결과가 없습니다",
+                "articles": [],
+            }
+
+        # 논문 상세 정보 조회
+        article_infos = await pubmed_service.fetch_articles(pmids)
+
+        # AI 번역 (DB 저장 없이)
+        articles = []
+        for info in article_infos:
+            # 한글 요약 생성
+            translation = await ollama_service.translate_abstract(info.abstract)
+
+            # 구조화된 요약 생성
+            abstract_ko = translation.summary
+            if translation.method:
+                abstract_ko += f"\n\n【방법】{translation.method}"
+            if translation.result:
+                abstract_ko += f"\n\n【결과】{translation.result}"
+            if translation.conclusion:
+                abstract_ko += f"\n\n【결론】{translation.conclusion}"
+
+            articles.append(
+                {
+                    "pmid": info.pmid,
+                    "title": info.title,
+                    "authors": info.authors,
+                    "journal": info.journal,
+                    "pub_date": info.pub_date,
+                    "abstract_ko": abstract_ko,
+                    "url": f"https://pubmed.ncbi.nlm.nih.gov/{info.pmid}/",
+                }
+            )
+
+        return {
+            "success": True,
+            "message": f"검색 완료: {len(articles)}건의 논문이 검색되었습니다",
+            "articles": articles,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"검색 실패: {str(e)}") from e
+
+
+def is_valid_email(email: str) -> bool:
+    """간단한 이메일 형식 검증"""
+    # 기본적인 이메일 패턴 검증 (@ 포함, 도메인 존재)
+    import re
+
+    pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+    return bool(re.match(pattern, email))
+
+
+@router.post("/send-email-once")
+async def send_email_once(
+    pubmed_query: str = Form(...),
+    email: str = Form(...),
+):
+    """일회성 이메일 발송 (구독 생성 없이)
+
+    SPEC-EMAIL-BUTTON-001: 검색 결과를 이메일로 발송합니다.
+    구독을 생성하지 않고, DB에 저장하지 않습니다.
+    """
+    # 이메일 형식 검증
+    if not is_valid_email(email):
+        raise HTTPException(status_code=422, detail="유효하지 않은 이메일 형식입니다.")
+
+    # 빈 쿼리 검증
+    if not pubmed_query or not pubmed_query.strip():
+        raise HTTPException(status_code=422, detail="검색 쿼리가 비어있습니다.")
+
+    try:
+        # PubMed 검색 (최대 5개)
+        pmids = await pubmed_service.search(query=pubmed_query, max_results=5)
+
+        if not pmids:
+            return {
+                "success": True,
+                "message": "검색 결과가 없습니다. 이메일이 발송되지 않았습니다.",
+                "articles": [],
+                "email_sent": False,
+            }
+
+        # 논문 상세 정보 조회
+        article_infos = await pubmed_service.fetch_articles(pmids)
+
+        # AI 번역 및 EmailArticle 객체 생성 (DB 저장 없이)
+        email_articles: list[EmailArticle] = []
+        response_articles = []
+
+        for info in article_infos:
+            # 한글 요약 생성
+            translation = await ollama_service.translate_abstract(info.abstract)
+
+            # 구조화된 요약 생성
+            abstract_ko = translation.summary
+            if translation.method:
+                abstract_ko += f"\n\n【방법】{translation.method}"
+            if translation.result:
+                abstract_ko += f"\n\n【결과】{translation.result}"
+            if translation.conclusion:
+                abstract_ko += f"\n\n【결론】{translation.conclusion}"
+
+            # EmailArticle 객체 생성 (EmailService 호환)
+            email_article = EmailArticle(
+                pmid=info.pmid,
+                title=info.title,
+                authors=info.authors,
+                journal=info.journal,
+                pub_date=info.pub_date,
+                abstract_en=info.abstract,
+                abstract_ko=abstract_ko,
+                doi=info.doi,
+                url=f"https://pubmed.ncbi.nlm.nih.gov/{info.pmid}/",
+            )
+            email_articles.append(email_article)
+
+            # 응답용 딕셔너리
+            response_articles.append(
+                {
+                    "pmid": info.pmid,
+                    "title": info.title,
+                    "authors": info.authors,
+                    "journal": info.journal,
+                    "pub_date": info.pub_date,
+                    "abstract_ko": abstract_ko,
+                    "url": f"https://pubmed.ncbi.nlm.nih.gov/{info.pmid}/",
+                }
+            )
+
+        # 이메일 발송 (DB 저장 없이)
+        email_sent = False
+        email_error = None
+        if email_articles:
+            try:
+                from pubmed_subs.services.email_service import EmailService
+
+                email_service = EmailService()
+                email_sent = await email_service.send_articles(
+                    to_email=email,
+                    subscription_name="일회성 검색",
+                    articles=email_articles,  # type: ignore[arg-type]
+                )
+            except Exception as e:
+                email_error = str(e)
+
+        return {
+            "success": True,
+            "message": f"검색 완료: {len(response_articles)}건의 논문이 검색되었습니다"
+            + (" (이메일 발송 완료)" if email_sent else " (이메일 발송 실패)"),
+            "articles": response_articles,
+            "email_sent": email_sent,
+            "email_error": email_error,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"이메일 발송 실패: {str(e)}") from e
+
+
 @router.post("/subscribe")
 async def subscribe(
     request: Request,
@@ -92,7 +289,11 @@ async def subscribe(
     pubmed_query: str = Form(...),
     db: AsyncSession = Depends(get_db),
 ):
-    """새 구독 추가"""
+    """새 구독 추가
+
+    Accept 헤더가 application/json인 경우 JSON 응답 반환,
+    그렇지 않으면 리다이렉트 응답 반환
+    """
     try:
         subscription = Subscription(
             name=name,
@@ -105,7 +306,15 @@ async def subscribe(
         await db.commit()
         await db.refresh(subscription)
 
+        if wants_json_response(request):
+            return {
+                "success": True,
+                "subscription_id": subscription.id,
+                "message": "구독이 생성되었습니다",
+            }
         return RedirectResponse(url="/", status_code=303)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"구독 추가 실패: {str(e)}") from e
 
@@ -188,9 +397,27 @@ async def run_now(
         subscription.last_run_at = datetime.utcnow()
         await db.commit()
 
+        # 이메일 발송 (실패해도 논문 저장은 유지)
+        email_sent = False
+        email_error = None
+        if new_articles and subscription.email:
+            try:
+                from pubmed_subs.services.email_service import EmailService
+
+                email_service = EmailService()
+                email_sent = await email_service.send_articles(
+                    to_email=subscription.email,
+                    subscription_name=subscription.name,
+                    articles=new_articles,
+                )
+            except Exception as e:
+                email_error = str(e)
+
         return {
             "success": True,
             "message": f"새 논문 {len(new_articles)}건 검색됨",
+            "email_sent": email_sent,
+            "email_error": email_error,
             "articles": [
                 {
                     "pmid": a.pmid,
