@@ -618,6 +618,48 @@ async def health_check():
     }
 
 
+def _escape_html_allow_formatting(text: str) -> str:
+    """HTML 이스케이프하되 안전한 포맷팅 태그는 유지
+
+    <sub>, <sup>, <i>, <b>, <em>, <strong> 태그만 허용합니다.
+    과학 논문 초록에서 화학식(H₂O), 수식 등에 필요합니다.
+    """
+    import html
+    import re
+
+    # 허용할 태그 목록 (여는/닫는 태그 모두)
+    allowed_tags = ["sub", "sup", "i", "b", "em", "strong"]
+
+    # 1. 허용 태그를 임시 플레이스홀더로 대체
+    placeholders: list[tuple[str, str]] = []
+    for tag in allowed_tags:
+        # 여는 태그와 닫는 태그 패턴
+        for pattern in [rf"<{tag}>", rf"</{tag}>", rf"<{tag.upper()}>", rf"</{tag.upper()}>"]:
+            matches = re.findall(pattern, text, re.IGNORECASE)
+            for match in matches:
+                placeholder = f"__TAG_PLACEHOLDER_{len(placeholders)}__"
+                placeholders.append((placeholder, match.lower()))
+                text = text.replace(match, placeholder, 1)
+
+    # 2. 나머지 HTML 이스케이프
+    text = html.escape(text)
+
+    # 3. 플레이스홀더를 원래 태그로 복원
+    for placeholder, original in placeholders:
+        text = text.replace(placeholder, original)
+
+    return text
+
+
+def _markdown_bold_to_html(text: str) -> str:
+    """마크다운 볼드(**text**)를 HTML <strong>으로 변환"""
+    import re
+
+    # **text** 패턴을 <strong>text</strong>로 변환
+    # 단, 줄바꿈이나 : 뒤의 내용이 아닌 레이블만 변환
+    return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+
+
 def _build_download_html(articles: list[dict], query: str) -> str:
     """다운로드용 HTML 생성 (SPEC-OUTPUT-FORMAT-001)"""
     import html
@@ -643,7 +685,10 @@ def _build_download_html(articles: list[dict], query: str) -> str:
                 matched = False
                 for marker, (color, title) in section_colors.items():
                     if marker in part:
-                        content = html.escape(part.replace(marker, "").strip())
+                        # 마크다운 **볼드**를 HTML로 변환
+                        content = _markdown_bold_to_html(
+                            html.escape(part.replace(marker, "").strip())
+                        )
                         korean_html += f"""
 <div style="margin: 10px 0; padding: 10px; background-color: #f5f5f5;
 border-left: 3px solid {color}; border-radius: 4px;">
@@ -655,11 +700,12 @@ color: {color}; font-size: 14px;">{title}</p>
                         matched = True
                         break
                 if not matched:
+                    # 마크다운 **볼드**를 HTML로 변환
                     korean_html += f"""
 <p style="margin: 0 0 10px 0; line-height: 1.6;
-color: #333; font-size: 14px;">{html.escape(part)}</p>"""
+color: #333; font-size: 14px;">{_markdown_bold_to_html(html.escape(part))}</p>"""
 
-        # 영어 초록 (있는 경우)
+        # 영어 초록 (있는 경우) - <sub>, <sup> 등 안전한 태그 허용
         english_html = ""
         if article.get("abstract_en"):
             english_html = f"""
@@ -668,7 +714,7 @@ border-left: 4px solid #2A7AE2; border-radius: 4px;">
 <p style="margin: 0 0 8px 0; font-weight: bold; color: #1a73e8;">
 English Abstract:</p>
 <p style="margin: 0; line-height: 1.6; color: #333; font-size: 14px;">
-{html.escape(article["abstract_en"])}</p>
+{_escape_html_allow_formatting(article["abstract_en"])}</p>
 </div>"""
 
         # DOI 링크
