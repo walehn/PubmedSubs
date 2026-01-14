@@ -372,16 +372,18 @@ document.addEventListener('DOMContentLoaded', function() {
         // 중복 클릭 방지
         if (generateBtn.disabled) return;
 
-        // 진행 상태 메시지 설정
-        const progressMessages = [
-            { time: 0, text: 'AI 분석 중...' },
-            { time: 5, text: '쿼리를 생성하고 있습니다...' },
-            { time: 15, text: 'AI 분석이 예상보다 오래 걸리고 있습니다...' },
-            { time: 30, text: '거의 완료되었습니다...' },
-            { time: 45, text: '잠시만 더 기다려주세요...' }
-        ];
+        // Progress Bar 오버레이 표시 (AI 분석 → 쿼리 생성 단계)
+        showProgress({
+            title: 'AI 쿼리 생성 중',
+            phases: [
+                { name: 'AI 분석', duration: 20 },
+                { name: 'MeSH 매핑', duration: 20 },
+                { name: '쿼리 생성', duration: 20 }
+            ],
+            estimatedDuration: 60  // 1분 예상
+        });
 
-        const stopProgress = setLoadingWithProgress(generateBtn, true, 'AI 분석 중...', progressMessages);
+        generateBtn.disabled = true;
 
         // 쿼리 생성 함수 (재시도 가능)
         const executeGenerateQuery = async () => {
@@ -396,6 +398,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
 
                 if (data.success) {
+                    hideProgress(true);
+
                     document.getElementById('pubmed_query').value = data.pubmed_query;
                     document.getElementById('query-explanation').textContent = data.explanation;
                     queryResult.classList.remove('hidden');
@@ -420,10 +424,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     showToast('쿼리가 성공적으로 생성되었습니다!', 'success');
                 } else {
+                    hideProgress(false);
                     throw new AjaxError(data.message || '쿼리 생성에 실패했습니다.');
                 }
             } catch (error) {
                 console.error('Generate query error:', error);
+                hideProgress(false);
 
                 if (error instanceof AjaxError && error.statusCode === 408) {
                     // 타임아웃 시 재시도 옵션 제공
@@ -436,8 +442,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     showToast(error.message || '오류가 발생했습니다.', 'error');
                 }
             } finally {
-                if (stopProgress) stopProgress();
-                setLoadingWithProgress(generateBtn, false);
+                generateBtn.disabled = false;
             }
         };
 
@@ -461,14 +466,19 @@ document.addEventListener('DOMContentLoaded', function() {
         // 중복 클릭 방지
         if (runNowBtn.disabled) return;
 
-        // 로딩 상태 설정 (AI 번역 포함으로 시간이 걸림)
-        const stopProgress = setLoadingWithProgress(runNowBtn, true, '검색 중...', [
-            { time: 0, text: '검색 중...' },
-            { time: 5, text: '논문을 검색하고 있습니다...' },
-            { time: 15, text: 'AI가 논문을 분석하고 있습니다...' },
-            { time: 30, text: '초록을 번역하고 있습니다...' },
-            { time: 60, text: '거의 완료되었습니다...' }
-        ]);
+        // Progress Bar 오버레이 표시 (검색 → 분석 → 번역 단계)
+        showProgress({
+            title: 'PubMed 검색 중',
+            phases: [
+                { name: '논문 검색', duration: 10 },
+                { name: 'AI 분석', duration: 30 },
+                { name: '초록 번역', duration: 120 }
+            ],
+            estimatedDuration: 180  // 3분 예상 (최대 30분까지 가능)
+        });
+
+        // 버튼 로딩 상태 (버튼 자체는 간단한 로딩 표시)
+        const stopProgress = setLoadingWithProgress(runNowBtn, true, '검색 중...', []);
 
         // 관련 버튼들 비활성화
         if (submitBtn) submitBtn.disabled = true;
@@ -486,14 +496,18 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (data.success) {
+                // Progress Bar 성공 완료
+                hideProgress(true);
                 // SPEC-OUTPUT-FORMAT-001: session_id 전달하여 다운로드 버튼 활성화
                 showModal('즉시 검색 결과', data.message, data.articles, data.session_id);
                 showToast(data.message, 'success');
             } else {
+                hideProgress(false);
                 throw new AjaxError(data.message || '검색에 실패했습니다.');
             }
         } catch (error) {
             console.error('Search once error:', error);
+            hideProgress(false);
 
             if (error instanceof AjaxError && error.statusCode === 408) {
                 // 타임아웃 시 재시도 옵션 제공
@@ -506,7 +520,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showToast(error.message || '오류가 발생했습니다.', 'error');
             }
         } finally {
-            // 로딩 상태 해제
+            // 버튼 로딩 상태 해제
             if (stopProgress) stopProgress();
             setLoadingWithProgress(runNowBtn, false);
 
@@ -548,17 +562,20 @@ document.addEventListener('DOMContentLoaded', function() {
         // 중복 클릭 방지
         if (sendEmailBtn.disabled) return;
 
-        // 로딩 상태 설정 (AI 번역 포함으로 시간이 걸림)
-        const stopProgress = setLoadingWithProgress(sendEmailBtn, true, '처리 중...', [
-            { time: 0, text: '처리 중...' },
-            { time: 5, text: '논문을 검색하고 있습니다...' },
-            { time: 15, text: 'AI가 논문을 분석하고 있습니다...' },
-            { time: 30, text: '초록을 번역하고 있습니다...' },
-            { time: 60, text: '이메일을 발송하고 있습니다...' },
-            { time: 90, text: '거의 완료되었습니다...' }
-        ]);
+        // Progress Bar 오버레이 표시 (검색 → 분석 → 번역 → 이메일 발송 단계)
+        showProgress({
+            title: '이메일 발송 중',
+            phases: [
+                { name: '논문 검색', duration: 10 },
+                { name: 'AI 분석', duration: 30 },
+                { name: '초록 번역', duration: 120 },
+                { name: '이메일 발송', duration: 20 }
+            ],
+            estimatedDuration: 180  // 3분 예상 (최대 30분까지 가능)
+        });
 
         // 관련 버튼들 비활성화
+        sendEmailBtn.disabled = true;
         if (submitBtn) submitBtn.disabled = true;
         if (runNowBtnLocal) runNowBtnLocal.disabled = true;
         if (generateBtnLocal) generateBtnLocal.disabled = true;
@@ -576,6 +593,9 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (data.success) {
+                // Progress Bar 성공 애니메이션
+                hideProgress(true);
+
                 // SPEC-OUTPUT-FORMAT-001: session_id 전달하여 다운로드 버튼 활성화
                 if (data.email_sent) {
                     showModal('이메일 발송 완료', data.message, data.articles, data.session_id);
@@ -586,10 +606,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     showToast(data.message, 'info');
                 }
             } else {
+                hideProgress(false);
                 throw new AjaxError(data.message || '이메일 발송에 실패했습니다.');
             }
         } catch (error) {
             console.error('Send email error:', error);
+            hideProgress(false);
 
             if (error instanceof AjaxError && error.statusCode === 408) {
                 // 타임아웃 시 재시도 옵션 제공
@@ -604,11 +626,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 showToast(error.message || '오류가 발생했습니다.', 'error');
             }
         } finally {
-            // 로딩 상태 해제
-            if (stopProgress) stopProgress();
-            setLoadingWithProgress(sendEmailBtn, false);
-
-            // 관련 버튼들 활성화 복구
+            // 버튼들 활성화 복구
+            sendEmailBtn.disabled = false;
             if (submitBtn) submitBtn.disabled = false;
             if (runNowBtnLocal) runNowBtnLocal.disabled = false;
             if (generateBtnLocal) generateBtnLocal.disabled = false;
@@ -679,17 +698,18 @@ document.addEventListener('DOMContentLoaded', function() {
             // 중복 클릭 방지
             if (runBtn.disabled) return;
 
-            // 진행 상태 메시지 (AI 번역 포함으로 120초 타임아웃)
-            const progressMessages = [
-                { time: 0, text: '실행 중...' },
-                { time: 5, text: '논문을 검색하고 있습니다...' },
-                { time: 15, text: 'AI가 논문을 분석하고 있습니다...' },
-                { time: 30, text: '초록을 번역하고 있습니다...' },
-                { time: 60, text: '거의 완료되었습니다...' },
-                { time: 90, text: '마무리 중입니다...' }
-            ];
+            // Progress Bar 오버레이 표시 (검색 → 분석 → 번역 단계)
+            showProgress({
+                title: '구독 검색 중',
+                phases: [
+                    { name: '논문 검색', duration: 10 },
+                    { name: 'AI 분석', duration: 30 },
+                    { name: '초록 번역', duration: 120 }
+                ],
+                estimatedDuration: 180  // 3분 예상 (최대 30분까지 가능)
+            });
 
-            const stopProgress = setLoadingWithProgress(runBtn, true, '실행 중...', progressMessages);
+            runBtn.disabled = true;
 
             try {
                 const data = await ajaxRequest(`/run-now/${subscriptionId}`, {
@@ -698,13 +718,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
 
                 if (data.success) {
+                    hideProgress(true);
                     showModal('검색 완료', data.message, data.articles);
                     showToast(data.message, 'success');
                 } else {
+                    hideProgress(false);
                     throw new AjaxError(data.message || '실행에 실패했습니다.');
                 }
             } catch (error) {
                 console.error('Run subscription error:', error);
+                hideProgress(false);
 
                 if (error instanceof AjaxError && error.statusCode === 408) {
                     showRetryableToast(
@@ -716,8 +739,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     showToast(error.message || '오류가 발생했습니다.', 'error');
                 }
             } finally {
-                if (stopProgress) stopProgress();
-                setLoadingWithProgress(runBtn, false);
+                runBtn.disabled = false;
             }
         });
     });
