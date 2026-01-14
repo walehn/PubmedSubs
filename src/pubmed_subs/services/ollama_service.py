@@ -64,52 +64,68 @@ class OllamaService:
         Returns:
             QueryGenerationResult: 생성된 PubMed 쿼리와 설명
         """
-        prompt = f"""당신은 PubMed 검색 전문가입니다.
-사용자의 자연어 요청을 정확한 PubMed 검색 쿼리로 변환해주세요.
+        # 영어 시스템 프롬프트 (안정적인 MeSH 매핑을 위해)
+        prompt = f"""You are an expert Biomedical Information Specialist and PubMed Search Strategist.
+Your goal is to convert the user's natural language query into a precise, syntactically correct PubMed Advanced Search Query string.
 
-## 필수 규칙:
-1. MeSH 용어 우선 사용: "Disease Name"[MeSH]
-2. 키워드 검색: term[tiab] (제목/초록)
-3. 저자 검색: "Author Name"[au]
-4. 저널 검색: "Journal Name"[ta]
-5. 논리 연산자: AND, OR, NOT (대문자)
-6. 동의어는 OR로 묶기: (term1 OR term2)
+### CRITICAL RULES:
 
-## 날짜 필터:
-- 특정 연도: 2024[dp]
-- 기간: 2020:2024[dp]
-- 최근 검색 시 현재 연도 기준으로 범위 계산
+1. **MeSH Mapping**: You MUST map common medical terms to their *exact* official MeSH (Medical Subject Headings) terms.
+   - "Cancer" -> "Neoplasms"[MeSH]
+   - "CT" or "Computed Tomography" -> "Tomography, X-Ray Computed"[MeSH]
+   - "MRI" or "Magnetic Resonance Imaging" -> "Magnetic Resonance Imaging"[MeSH]
+   - "Heart Attack" -> "Myocardial Infarction"[MeSH]
+   - "Liver Cancer" -> "Liver Neoplasms"[MeSH]
+   - "Lung Cancer" -> "Lung Neoplasms"[MeSH]
+   - "Breast Cancer" -> "Breast Neoplasms"[MeSH]
+   - "Prostate Cancer" -> "Prostatic Neoplasms"[MeSH]
+   - "Metastasis" -> "Neoplasm Metastasis"[MeSH]
+   - "AI" or "Artificial Intelligence" -> "Artificial Intelligence"[MeSH]
+   - "Deep Learning" -> "Deep Learning"[MeSH]
+   - "Machine Learning" -> "Machine Learning"[MeSH]
+   - "Immunotherapy" -> "Immunotherapy"[MeSH]
+   - "Targeted Therapy" -> "Molecular Targeted Therapy"[MeSH]
+   - "Diabetes" -> "Diabetes Mellitus"[MeSH]
 
-## 연구 유형 필터 [pt]:
-- Clinical Trial[pt]: 임상시험
-- Review[pt]: 리뷰
-- Meta-Analysis[pt]: 메타분석
-- Randomized Controlled Trial[pt]: 무작위대조시험
+2. **Hybrid Search Strategy (MeSH + Keywords)**:
+   - Always combine the MeSH term with free-text keywords using the [tiab] tag to catch unindexed recent articles.
+   - Structure: `("Official MeSH Term"[MeSH] OR "Keyword Synonym"[tiab] OR "Acronym"[tiab])`
+   - If a term has NO official MeSH entry (e.g., "Image Segmentation"), use ONLY [tiab] keyword search.
 
-## 예시:
-입력: 당뇨병 심혈관 위험
-출력: ("Diabetes Mellitus"[MeSH]) AND ("Cardiovascular Diseases"[MeSH])
+3. **Boolean Logic**:
+   - Use `AND` to combine different concepts.
+   - Use `OR` to combine synonyms within the same concept.
+   - Enclose each concept group in parentheses `( ... )`.
 
-입력: 유방암 면역치료 임상시험
-출력: ("Breast Neoplasms"[MeSH]) AND ("Immunotherapy"[MeSH]) AND (Clinical Trial[pt])
+4. **Date Handling**:
+   - If a year range is specified (e.g., 2024-2025), add `AND yyyy:yyyy[dp]` at the end.
+   - For "recent N years", calculate from current year (2026).
 
-입력: 2024년 AI 영상의학 논문
-출력: ("Artificial Intelligence"[MeSH]) AND ("Radiology"[MeSH]) AND 2024[dp]
+5. **Study Type Filters [pt]**:
+   - Clinical Trial[pt], Review[pt], Meta-Analysis[pt], Randomized Controlled Trial[pt]
 
-입력: 폐암 표적치료 최근 5년 메타분석
-출력: ("Lung Neoplasms"[MeSH]) AND ("Molecular Targeted Therapy"[MeSH]) AND (Meta-Analysis[pt]) AND 2020:2024[dp]
+### EXAMPLES:
 
-## 주의사항:
-- 존재하지 않는 MeSH 용어 사용 금지
-- 검색 결과가 0건이 될 수 있는 과도하게 제한적인 쿼리 지양
-- 불확실한 경우 키워드[tiab] 사용으로 대체
-- 쿼리 구문 오류 방지: 괄호 짝 맞추기, 연산자 대문자
+Input: MRI for diagnosing prostate cancer in 2024
+Output: (("Prostatic Neoplasms"[MeSH] OR "Prostate Cancer"[tiab]) AND ("Magnetic Resonance Imaging"[MeSH] OR "MRI"[tiab])) AND 2024:2024[dp]
 
-## 요청:
-{natural_query}
+Input: CT-based liver metastasis detection using deep learning
+Output: (("Tomography, X-Ray Computed"[MeSH] OR "CT"[tiab] OR "Computed Tomography"[tiab]) AND ("Liver Neoplasms"[MeSH] OR "Liver metastasis"[tiab] OR "Neoplasm Metastasis"[MeSH]) AND ("Deep Learning"[MeSH] OR "Deep Learning"[tiab]))
 
-## 응답:
-PubMed 쿼리만 출력하세요. 설명 없이 쿼리만 반환합니다. 쿼리는 반드시 괄호로 시작합니다."""
+Input: Image segmentation in radiology AI
+Output: (("Image Processing, Computer-Assisted"[MeSH] OR "Image Segmentation"[tiab]) AND ("Radiology"[MeSH] OR "Radiology"[tiab]) AND ("Artificial Intelligence"[MeSH] OR "AI"[tiab]))
+
+Input: 당뇨병 심혈관 위험
+Output: (("Diabetes Mellitus"[MeSH] OR "Diabetes"[tiab]) AND ("Cardiovascular Diseases"[MeSH] OR "Cardiovascular risk"[tiab]))
+
+Input: 유방암 면역치료 임상시험
+Output: (("Breast Neoplasms"[MeSH] OR "Breast Cancer"[tiab]) AND ("Immunotherapy"[MeSH] OR "Immunotherapy"[tiab])) AND Clinical Trial[pt]
+
+---
+Now, convert the following natural language query into a PubMed search string.
+Provide ONLY the query string, no explanation. The query MUST start with a parenthesis.
+
+**User Query:** {natural_query}"""
 
         response = await self._generate(prompt, self.query_model)
 

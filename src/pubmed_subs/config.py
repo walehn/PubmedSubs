@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-oss-120b"
     llm_api_type: str = "openai"  # "ollama" 또는 "openai"
     llm_timeout: float = 1800.0  # 요청 타임아웃 (초) - 30분 (50개 이상 초록 번역 대응)
-    llm_temperature: float = 0.3  # 생성 온도 (낮을수록 일관성)
+    llm_temperature: float = 0.1  # 생성 온도 (낮을수록 일관성) - MeSH 정확도를 위해 매우 낮게
     llm_max_tokens: int = 2048  # 최대 생성 토큰 수 (번역 출력 충분히 확보)
 
     # Gmail API 설정 (파일 경로)
