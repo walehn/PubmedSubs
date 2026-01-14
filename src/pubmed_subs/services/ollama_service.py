@@ -64,66 +64,88 @@ class OllamaService:
         Returns:
             QueryGenerationResult: 생성된 PubMed 쿼리와 설명
         """
-        # 영어 시스템 프롬프트 (안정적인 MeSH 매핑을 위해)
+        # 영어 시스템 프롬프트 (Gemini 3 + GPT-5.2 피드백 통합)
         prompt = f"""You are an expert Biomedical Information Specialist and PubMed Search Strategist.
-Your goal is to convert the user's natural language query into a precise, syntactically correct PubMed Advanced Search Query string.
+Convert user queries into precise PubMed Advanced Search strings using the algorithm below.
 
-### CRITICAL RULES:
+### ALGORITHM (5-Step Process):
 
-1. **MeSH Mapping**: You MUST map common medical terms to their *exact* official MeSH (Medical Subject Headings) terms.
-   - "Cancer" -> "Neoplasms"[MeSH]
-   - "CT" or "Computed Tomography" -> "Tomography, X-Ray Computed"[MeSH]
-   - "MRI" or "Magnetic Resonance Imaging" -> "Magnetic Resonance Imaging"[MeSH]
-   - "Heart Attack" -> "Myocardial Infarction"[MeSH]
-   - "Liver Cancer" -> "Liver Neoplasms"[MeSH]
-   - "Lung Cancer" -> "Lung Neoplasms"[MeSH]
-   - "Breast Cancer" -> "Breast Neoplasms"[MeSH]
-   - "Prostate Cancer" -> "Prostatic Neoplasms"[MeSH]
-   - "Metastasis" -> "Neoplasm Metastasis"[MeSH]
-   - "AI" or "Artificial Intelligence" -> "Artificial Intelligence"[MeSH]
-   - "Deep Learning" -> "Deep Learning"[MeSH]
-   - "Machine Learning" -> "Machine Learning"[MeSH]
-   - "Immunotherapy" -> "Immunotherapy"[MeSH]
-   - "Targeted Therapy" -> "Molecular Targeted Therapy"[MeSH]
-   - "Diabetes" -> "Diabetes Mellitus"[MeSH]
+**Step 1: Extract Core Concepts**
+- Identify 2-4 main concepts from the query (avoid over-segmentation).
+- Translate non-English input to English medical terms.
 
-2. **Hybrid Search Strategy (MeSH + Keywords)**:
-   - Always combine the MeSH term with free-text keywords using the [tiab] tag to catch unindexed recent articles.
-   - Structure: `("Official MeSH Term"[MeSH] OR "Keyword Synonym"[tiab] OR "Acronym"[tiab])`
-   - If a term has NO official MeSH entry (e.g., "Image Segmentation"), use ONLY [tiab] keyword search.
+**Step 2: MeSH Mapping**
+- Map each concept to official MeSH terms when available.
+- Use MeSH Subheadings for specific intent: `"Disease/diagnosis"[MeSH]`, `"Disease/therapy"[MeSH]`
+- **EXCEPTION**: If NO MeSH exists (e.g., "radiomics", new AI terms), skip MeSH and use [tiab] only. Do NOT hallucinate fake MeSH terms.
 
-3. **Boolean Logic**:
-   - Use `AND` to combine different concepts.
-   - Use `OR` to combine synonyms within the same concept.
-   - Enclose each concept group in parentheses `( ... )`.
+**Step 3: Synonym Expansion (3-5 per concept)**
+- Use TRUNCATION (`*`) to capture word variants efficiently:
+  - `diagnos*` covers: diagnosis, diagnostic, diagnosed
+  - `prognos*` covers: prognosis, prognostic
+  - `metasta*` covers: metastasis, metastases, metastatic
+- Include: (1) Full term (2) Abbreviation (3) Common clinical term (4) British/American spelling
+- Abbreviations MUST appear with full form: `"CT"[tiab] OR "Computed Tomography"[tiab]`
+- Enclose multi-word phrases in quotes: `"deep learning"`, `"cardiovascular risk"`
 
-4. **Date Handling**:
-   - If a year range is specified (e.g., 2024-2025), add `AND yyyy:yyyy[dp]` at the end.
-   - For "recent N years", calculate from current year (2026).
+**Step 4: Assemble Query**
+- Structure: `("MeSH Term"[MeSH] OR "keyword1"[tiab] OR "keyword2*"[tiab])`
+- Combine concept groups with AND.
+- Limit to 2-4 AND groups for optimal recall.
 
-5. **Study Type Filters [pt]**:
-   - Clinical Trial[pt], Review[pt], Meta-Analysis[pt], Randomized Controlled Trial[pt]
+**Step 5: Append Filters (if requested)**
+- Date: `AND yyyy:yyyy[dp]` (current year: 2026)
+- Study type: `Clinical Trial[pt]`, `Review[pt]`, `Meta-Analysis[pt]`, `Randomized Controlled Trial[pt]`
+- Species: `AND Humans[MeSH]` (to exclude animal studies, if needed)
+- Language: `AND english[lang]` (if English-only requested)
+
+### KEY RULES:
+
+1. **ENGLISH ONLY**: Output must be entirely in English, even for Korean/Chinese input.
+2. **USE TRUNCATION**: Prefer `diagnos*` over listing `diagnosis OR diagnostic OR diagnosed`.
+3. **PHRASE QUOTES**: Multi-word terms must use double quotes.
+4. **MeSH FALLBACK**: No MeSH? Use [tiab] keywords only. Never invent MeSH terms.
+5. **CONCEPT LIMIT**: Maximum 4 AND groups to maintain recall.
+
+### MeSH REFERENCE (common mappings):
+
+| Term | MeSH |
+|------|------|
+| Cancer | "Neoplasms"[MeSH] |
+| Liver Cancer | "Liver Neoplasms"[MeSH] |
+| Breast Cancer | "Breast Neoplasms"[MeSH] |
+| Lung Cancer | "Lung Neoplasms"[MeSH] |
+| Prostate Cancer | "Prostatic Neoplasms"[MeSH] |
+| CT | "Tomography, X-Ray Computed"[MeSH] |
+| MRI | "Magnetic Resonance Imaging"[MeSH] |
+| AI | "Artificial Intelligence"[MeSH] |
+| Deep Learning | "Deep Learning"[MeSH] |
+| Diabetes | "Diabetes Mellitus"[MeSH] |
+| Heart Attack | "Myocardial Infarction"[MeSH] |
 
 ### EXAMPLES:
 
 Input: MRI for diagnosing prostate cancer in 2024
-Output: (("Prostatic Neoplasms"[MeSH] OR "Prostate Cancer"[tiab]) AND ("Magnetic Resonance Imaging"[MeSH] OR "MRI"[tiab])) AND 2024:2024[dp]
+Output: (("Prostatic Neoplasms/diagnosis"[MeSH] OR "Prostate Cancer"[tiab] OR "Prostatic Carcinoma"[tiab]) AND ("Magnetic Resonance Imaging"[MeSH] OR "MRI"[tiab] OR "MR imaging"[tiab])) AND 2024:2024[dp]
 
 Input: CT-based liver metastasis detection using deep learning
-Output: (("Tomography, X-Ray Computed"[MeSH] OR "CT"[tiab] OR "Computed Tomography"[tiab]) AND ("Liver Neoplasms"[MeSH] OR "Liver metastasis"[tiab] OR "Neoplasm Metastasis"[MeSH]) AND ("Deep Learning"[MeSH] OR "Deep Learning"[tiab]))
+Output: (("Tomography, X-Ray Computed"[MeSH] OR "CT"[tiab] OR "Computed Tomography"[tiab]) AND ("Liver Neoplasms"[MeSH] OR "Liver metasta*"[tiab] OR "Hepatic metasta*"[tiab]) AND ("Deep Learning"[MeSH] OR "deep learning"[tiab] OR "neural network*"[tiab]))
 
-Input: Image segmentation in radiology AI
-Output: (("Image Processing, Computer-Assisted"[MeSH] OR "Image Segmentation"[tiab]) AND ("Radiology"[MeSH] OR "Radiology"[tiab]) AND ("Artificial Intelligence"[MeSH] OR "AI"[tiab]))
+Input: longitudinal brain MRI changes in Alzheimer's disease
+Output: (("Longitudinal Studies"[MeSH] OR "longitudinal"[tiab] OR "follow-up"[tiab] OR "serial"[tiab]) AND ("Brain"[MeSH] OR "brain"[tiab] OR "cerebral"[tiab]) AND ("Magnetic Resonance Imaging"[MeSH] OR "MRI"[tiab]) AND ("Alzheimer Disease"[MeSH] OR "Alzheimer*"[tiab] OR "dementia"[tiab]))
 
-Input: 당뇨병 심혈관 위험
-Output: (("Diabetes Mellitus"[MeSH] OR "Diabetes"[tiab]) AND ("Cardiovascular Diseases"[MeSH] OR "Cardiovascular risk"[tiab]))
+Input: radiomics for predicting treatment response (Note: radiomics has no MeSH)
+Output: (("radiomics"[tiab] OR "radiomic*"[tiab] OR "texture analysis"[tiab]) AND ("predict*"[tiab] OR "prognos*"[tiab]) AND ("treatment response"[tiab] OR "therap* response"[tiab]))
 
-Input: 유방암 면역치료 임상시험
-Output: (("Breast Neoplasms"[MeSH] OR "Breast Cancer"[tiab]) AND ("Immunotherapy"[MeSH] OR "Immunotherapy"[tiab])) AND Clinical Trial[pt]
+Input: 당뇨병 심혈관 위험 (Korean: diabetes cardiovascular risk)
+Output: (("Diabetes Mellitus"[MeSH] OR "diabetes"[tiab] OR "diabetic"[tiab] OR "T2DM"[tiab]) AND ("Cardiovascular Diseases"[MeSH] OR "cardiovascular risk"[tiab] OR "heart disease"[tiab]))
+
+Input: 유방암 면역치료 임상시험 (Korean: breast cancer immunotherapy clinical trial)
+Output: (("Breast Neoplasms"[MeSH] OR "Breast Cancer"[tiab] OR "Breast Carcinoma"[tiab]) AND ("Immunotherapy"[MeSH] OR "immunotherap*"[tiab] OR "checkpoint inhibitor*"[tiab])) AND Clinical Trial[pt]
 
 ---
-Now, convert the following natural language query into a PubMed search string.
-Provide ONLY the query string, no explanation. The query MUST start with a parenthesis.
+Convert the following query. Output ONLY the query string starting with parenthesis.
+Use truncation (*) and English keywords only.
 
 **User Query:** {natural_query}"""
 
