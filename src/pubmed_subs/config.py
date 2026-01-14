@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://10.10.153.48:5100"
     llm_model: str = "gpt-oss-120b"
     llm_api_type: str = "openai"  # "ollama" 또는 "openai"
-    llm_timeout: float = 300.0  # 요청 타임아웃 (초) - 긴 초록 번역 대응
+    llm_timeout: float = 1800.0  # 요청 타임아웃 (초) - 30분 (50개 이상 초록 번역 대응)
     llm_temperature: float = 0.3  # 생성 온도 (낮을수록 일관성)
     llm_max_tokens: int = 2048  # 최대 생성 토큰 수 (번역 출력 충분히 확보)
 

@@ -482,7 +482,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await ajaxRequest('/search-once', {
                 method: 'POST',
                 body: formData,
-                timeout: 300000  // 300초 (5분) 타임아웃 - AI 번역 대기
+                timeout: 1800000  // 1800초 (30분) 타임아웃 - 대량 AI 번역 대기
             });
 
             if (data.success) {
@@ -572,7 +572,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await ajaxRequest('/send-email-once', {
                 method: 'POST',
                 body: formData,
-                timeout: 300000  // 300초 (5분) 타임아웃 - AI 번역 대기
+                timeout: 1800000  // 1800초 (30분) 타임아웃 - 대량 AI 번역 대기
             });
 
             if (data.success) {
@@ -694,7 +694,7 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 const data = await ajaxRequest(`/run-now/${subscriptionId}`, {
                     method: 'POST',
-                    timeout: 300000  // 300초 (5분) 타임아웃 - AI 번역 대기
+                    timeout: 1800000  // 1800초 (30분) 타임아웃 - 대량 AI 번역 대기
                 });
 
                 if (data.success) {
