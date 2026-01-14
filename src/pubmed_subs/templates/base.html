@@ -76,6 +76,50 @@
 
     <!-- Custom Styles -->
     <style>
+        /* CSS Custom Properties (SPEC-UI-ENTERPRISE-001: M1-01) */
+        :root {
+            /* Primary Colors */
+            --color-primary-50: #eff6ff;
+            --color-primary-500: #3b82f6;
+            --color-primary-600: #2563eb;
+            --color-primary-700: #1d4ed8;
+
+            /* Semantic Colors */
+            --color-success: #10b981;
+            --color-warning: #f59e0b;
+            --color-error: #ef4444;
+
+            /* Surface Colors */
+            --color-surface: #ffffff;
+            --color-surface-elevated: rgba(255, 255, 255, 0.8);
+            --color-border: #e2e8f0;
+
+            /* Spacing Scale */
+            --space-1: 0.25rem;
+            --space-2: 0.5rem;
+            --space-4: 1rem;
+            --space-6: 1.5rem;
+            --space-8: 2rem;
+
+            /* Shadow Scale */
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+            --shadow-glow-primary: 0 4px 14px -3px rgb(59 130 246 / 0.4);
+
+            /* Border Radius */
+            --radius-md: 0.5rem;
+            --radius-lg: 0.75rem;
+            --radius-xl: 1rem;
+            --radius-2xl: 1.5rem;
+        }
+
+        .dark {
+            --color-surface: #1e293b;
+            --color-surface-elevated: rgba(30, 41, 59, 0.9);
+            --color-border: #334155;
+        }
+
         /* Glassmorphism */
         .glass {
             background: rgba(255, 255, 255, 0.7);
@@ -172,6 +216,434 @@
         .dark ::-webkit-scrollbar-thumb:hover {
             background: #64748b;
         }
+
+        /* Common Component Classes (SPEC-UI-ENTERPRISE-001: M1-02) */
+
+        /* Card Glass */
+        .card-glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(226, 232, 240, 0.5);
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+        }
+
+        .dark .card-glass {
+            background: rgba(30, 41, 59, 0.7);
+            border-color: rgba(51, 65, 85, 0.5);
+        }
+
+        /* Card Surface */
+        .card-surface {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        }
+
+        .dark .card-surface {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        /* Card Elevated with hover */
+        .card-elevated {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+            transition: all 0.2s;
+        }
+
+        .card-elevated:hover {
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+            transform: translateY(-0.125rem);
+        }
+
+        .dark .card-elevated {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        /* Button base */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            border-radius: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .btn:focus {
+            outline: none;
+        }
+
+        .btn-sm {
+            padding: 0.375rem 0.75rem;
+            font-size: 0.875rem;
+        }
+
+        .btn-md {
+            padding: 0.625rem 1rem;
+            font-size: 1rem;
+        }
+
+        .btn-lg {
+            padding: 0.875rem 1.5rem;
+            font-size: 1.125rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(to right, #3b82f6, #2563eb);
+            color: white;
+            box-shadow: 0 10px 15px -3px rgb(59 130 246 / 0.3);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(to right, #2563eb, #1d4ed8);
+            box-shadow: 0 20px 25px -5px rgb(59 130 246 / 0.3);
+            transform: translateY(-0.125rem);
+        }
+
+        .btn-primary:focus {
+            box-shadow: 0 0 0 4px rgb(59 130 246 / 0.5);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-secondary:focus {
+            box-shadow: 0 0 0 4px rgb(100 116 139 / 0.3);
+        }
+
+        .dark .btn-secondary {
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .dark .btn-secondary:hover {
+            background: #475569;
+        }
+
+        .btn-tertiary {
+            background: transparent;
+            color: #475569;
+        }
+
+        .btn-tertiary:hover {
+            background: #f1f5f9;
+        }
+
+        .btn-tertiary:focus {
+            box-shadow: 0 0 0 4px rgb(100 116 139 / 0.2);
+        }
+
+        .dark .btn-tertiary {
+            color: #94a3b8;
+        }
+
+        .dark .btn-tertiary:hover {
+            background: #334155;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+            box-shadow: 0 10px 15px -3px rgb(239 68 68 / 0.3);
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-danger:focus {
+            box-shadow: 0 0 0 4px rgb(239 68 68 / 0.5);
+        }
+
+        /* Input field */
+        .input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            border: 2px solid #e2e8f0;
+            background: rgba(255, 255, 255, 0.8);
+            color: #0f172a;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .input::placeholder {
+            color: #94a3b8;
+        }
+
+        .input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgb(59 130 246 / 0.2);
+        }
+
+        .dark .input {
+            border-color: #475569;
+            background: rgba(30, 41, 59, 0.8);
+            color: #f1f5f9;
+        }
+
+        .dark .input::placeholder {
+            color: #64748b;
+        }
+
+        .dark .input:focus {
+            border-color: #60a5fa;
+        }
+
+        /* Status badges */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.25rem 0.625rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-active {
+            background: #d1fae5;
+            color: #047857;
+        }
+
+        .dark .status-active {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+        }
+
+        .status-inactive {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .dark .status-inactive {
+            background: #334155;
+            color: #94a3b8;
+        }
+
+        .status-dot {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 9999px;
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .status-active .status-dot {
+            background: #10b981;
+        }
+
+        .status-inactive .status-dot {
+            background: #94a3b8;
+            animation: none;
+        }
+
+        /* Label styling (M3-03) */
+        .label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #334155;
+            margin-bottom: 0.5rem;
+        }
+
+        .dark .label {
+            color: #cbd5e1;
+        }
+
+        /* Input error state (M3-04) */
+        .input-error {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 0 4px rgb(239 68 68 / 0.2) !important;
+        }
+
+        .dark .input-error {
+            border-color: #f87171 !important;
+        }
+
+        .input-error-message {
+            display: block;
+            font-size: 0.75rem;
+            color: #ef4444;
+            margin-top: 0.25rem;
+        }
+
+        .dark .input-error-message {
+            color: #f87171;
+        }
+
+        /* Modal improvements (M4-01) */
+        .modal-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.5);
+        }
+
+        .dark .modal-header {
+            border-color: rgba(51, 65, 85, 0.5);
+        }
+
+        .modal-icon {
+            padding: 0.75rem;
+            background: linear-gradient(to bottom right, #3b82f6, #8b5cf6);
+            border-radius: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .dark .modal-title {
+            color: #f1f5f9;
+        }
+
+        .modal-subtitle {
+            font-size: 0.875rem;
+            color: #64748b;
+            margin-top: 0.125rem;
+        }
+
+        .dark .modal-subtitle {
+            color: #94a3b8;
+        }
+
+        .modal-close {
+            margin-left: auto;
+            padding: 0.5rem;
+            border-radius: 0.75rem;
+            color: #64748b;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .dark .modal-close:hover {
+            background: #334155;
+            color: #f1f5f9;
+        }
+
+        /* Statistics card (M4-02) */
+        .stat-card {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            background: white;
+            border: 1px solid #e2e8f0;
+        }
+
+        .dark .stat-card {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        .stat-icon {
+            padding: 0.625rem;
+            border-radius: 0.625rem;
+            flex-shrink: 0;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+
+        .dark .stat-label {
+            color: #94a3b8;
+        }
+
+        /* Toast notification improvements (M4-05) */
+        .toast {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 1.25rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.2);
+            color: white;
+            transform: translateX(100%);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .toast-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+
+        .toast-error {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        .toast-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+
+        .toast-info {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        }
+
+        .toast-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .toast-content {
+            flex: 1;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .toast-close {
+            padding: 0.25rem;
+            border-radius: 0.375rem;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .toast-close:hover {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.2);
+        }
     </style>
 
     {% block head %}{% endblock %}
@@ -190,24 +662,24 @@
         </svg>
     </button>
 
-    <!-- Header -->
+    <!-- Header (SPEC-UI-ENTERPRISE-001: M2-01) -->
     <header class="relative overflow-hidden">
         <div class="absolute inset-0 gradient-bg opacity-90"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-primary-600/50 to-accent-600/50"></div>
         <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
             <div class="flex items-center gap-4">
-                <div class="p-3 bg-white/20 rounded-2xl backdrop-blur-sm">
-                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                <div class="p-3.5 bg-white/25 backdrop-blur-md rounded-2xl shadow-lg border border-white/20">
+                    <svg class="w-9 h-9 text-white drop-shadow-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                               d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold text-white">
-                        <a href="/" class="hover:opacity-90 transition-opacity">PubMed 자동 검색</a>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                        <a href="/" class="hover:opacity-90 transition-opacity">PubMed Scholar Alert</a>
                     </h1>
-                    <p class="text-white/80 text-sm sm:text-base mt-1">
-                        의료 전문가를 위한 AI 기반 논문 알림 서비스
+                    <p class="text-white/85 text-sm sm:text-base mt-1 font-medium">
+                        의료 연구자를 위한 지능형 학술 논문 모니터링
                     </p>
                 </div>
             </div>
@@ -222,16 +694,27 @@
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer -->
-    <footer class="mt-auto border-t border-slate-200/50 dark:border-slate-700/50 backdrop-blur-sm">
+    <!-- Footer (SPEC-UI-ENTERPRISE-001: M2-07) -->
+    <footer class="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
-                <p class="text-slate-500 dark:text-slate-400 text-sm">
-                    &copy; 2024 PubMed 자동 검색 시스템
-                </p>
-                <p class="text-slate-500 dark:text-slate-400 text-sm">
-                    Made with <span class="text-red-500">❤</span> by Hokun Kim, M.D., Ph.D.
-                </p>
+                <!-- Copyright and Release Info -->
+                <div class="text-sm text-slate-600 dark:text-slate-400">
+                    <p>&copy; {{ release_year }} PubMed Scholar Alert</p>
+                    <p class="text-xs mt-1">Last release: {{ release_date }}</p>
+                </div>
+
+                <!-- Author Info -->
+                <div class="text-sm text-slate-500 dark:text-slate-500 text-center sm:text-right">
+                    <p class="font-medium">Powered by Claude Code</p>
+                    <p class="text-xs mt-1">
+                        Created by <span class="font-medium">Hokun Kim, M.D.</span>
+                    </p>
+                    <p class="text-xs text-slate-400 dark:text-slate-600">
+                        Department of Radiology, Seoul St. Mary's Hospital<br>
+                        College of Medicine, The Catholic University of Korea
+                    </p>
+                </div>
             </div>
         </div>
     </footer>

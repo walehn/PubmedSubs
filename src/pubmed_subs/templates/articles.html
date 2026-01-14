@@ -4,41 +4,85 @@
 
 {% block content %}
 <div class="animate-fade-in">
-    <!-- 헤더 섹션 -->
+    <!-- 헤더 섹션 (M5-01: 개선된 구독 정보 헤더) -->
     <div class="mb-8">
+        <!-- 뒤로 가기 버튼 -->
         <a href="/"
            class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors mb-4 group">
-            <svg class="w-5 h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-            <span class="font-medium">구독 목록으로</span>
+            <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 group-hover:bg-primary-100 dark:group-hover:bg-primary-900/30 transition-colors">
+                <svg class="w-4 h-4 transform group-hover:-translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </div>
+            <span class="font-medium">구독 목록으로 돌아가기</span>
         </a>
 
-        <div class="glass rounded-3xl p-6 sm:p-8 shadow-xl">
-            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-                <div class="p-4 bg-gradient-to-br from-primary-500 to-accent-500 rounded-2xl shadow-lg">
-                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
+        <div class="card-elevated p-6 sm:p-8">
+            <div class="flex flex-col lg:flex-row lg:items-center gap-6">
+                <!-- 아이콘 및 제목 -->
+                <div class="flex items-center gap-4 flex-1">
+                    <div class="p-4 bg-gradient-to-br from-primary-500 to-accent-500 rounded-2xl shadow-lg">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h2 class="text-2xl sm:text-3xl font-bold gradient-text truncate">{{ subscription.name }}</h2>
+                        <div class="mt-2 space-y-1">
+                            <p class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                                <svg class="w-4 h-4 text-primary-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                                <span class="text-sm truncate">{{ subscription.natural_query }}</span>
+                            </p>
+                            <p class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                                <svg class="w-4 h-4 text-accent-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                </svg>
+                                <span class="text-sm">{{ subscription.email }}</span>
+                            </p>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex-1">
-                    <h2 class="text-2xl sm:text-3xl font-bold gradient-text">{{ subscription.name }}</h2>
-                    <div class="mt-2 space-y-1">
-                        <p class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                            <svg class="w-4 h-4 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                            </svg>
-                            <span class="text-sm">{{ subscription.natural_query }}</span>
-                        </p>
-                        <p class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                            <svg class="w-4 h-4 text-accent-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                            </svg>
-                            <span class="text-sm">{{ subscription.email }}</span>
-                        </p>
+
+                <!-- 통계 배지 (M5-01) -->
+                <div class="flex flex-wrap gap-3">
+                    <!-- 총 논문 수 -->
+                    <div class="flex items-center gap-2 px-4 py-2 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
+                        <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <div>
+                            <div class="text-lg font-bold text-blue-700 dark:text-blue-300">{{ articles|length }}</div>
+                            <div class="text-xs text-blue-600/70 dark:text-blue-400/70">총 논문</div>
+                        </div>
+                    </div>
+                    <!-- 마지막 실행 -->
+                    <div class="flex items-center gap-2 px-4 py-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl">
+                        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <div>
+                            <div class="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                                {{ subscription.last_run_at.strftime('%m/%d') if subscription.last_run_at else '-' }}
+                            </div>
+                            <div class="text-xs text-emerald-600/70 dark:text-emerald-400/70">마지막 실행</div>
+                        </div>
+                    </div>
+                    <!-- 상태 -->
+                    <div class="flex items-center gap-2 px-4 py-2 {% if subscription.is_active %}bg-purple-100 dark:bg-purple-900/30{% else %}bg-slate-100 dark:bg-slate-800{% endif %} rounded-xl">
+                        {% if subscription.is_active %}
+                        <span class="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></span>
+                        <span class="text-sm font-semibold text-purple-700 dark:text-purple-300">활성</span>
+                        {% else %}
+                        <span class="w-2 h-2 bg-slate-400 rounded-full"></span>
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-400">비활성</span>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -56,26 +100,30 @@
         <p class="text-sm text-slate-500 dark:text-slate-400">최신순으로 정렬됨</p>
     </div>
 
-    <!-- 논문 목록 -->
+    <!-- 논문 목록 (M5-03: card-elevated 적용) -->
     <div class="space-y-6">
         {% for article in articles %}
-        <article class="glass rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 animate-slide-up"
+        <article class="card-elevated overflow-hidden animate-slide-up"
                  style="animation-delay: {{ loop.index * 50 }}ms">
-            <!-- 논문 헤더 -->
+            <!-- 논문 헤더 (M5-03: 개선된 제목 스타일) -->
             <div class="p-6 border-b border-slate-200/50 dark:border-slate-700/50">
                 <div class="flex flex-col sm:flex-row sm:items-start gap-4">
                     <div class="flex-1">
-                        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
+                        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-relaxed group">
                             <a href="{{ article.pubmed_url }}"
                                target="_blank"
-                               class="hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                                {{ article.title }}
+                               class="hover:text-primary-600 dark:hover:text-primary-400 transition-colors inline-flex items-start gap-2">
+                                <span>{{ article.title }}</span>
+                                <svg class="w-4 h-4 flex-shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                </svg>
                             </a>
                         </h3>
                     </div>
                     <a href="{{ article.pubmed_url }}"
                        target="_blank"
-                       class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-medium hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors">
+                       class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-medium hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors shadow-sm">
                         <span>PMID: {{ article.pmid }}</span>
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -214,25 +262,45 @@
     </button>
 
     {% else %}
-    <!-- 빈 상태 -->
-    <div class="glass rounded-3xl p-12 text-center">
-        <div class="mx-auto w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-6">
-            <svg class="w-10 h-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
+    <!-- 빈 상태 (M5-06: 개선된 빈 상태 표시) -->
+    <div class="card-elevated p-8 sm:p-12 text-center">
+        <!-- 일러스트 아이콘 -->
+        <div class="relative mx-auto w-32 h-32 mb-8">
+            <!-- 배경 원 -->
+            <div class="absolute inset-0 bg-gradient-to-br from-primary-100 to-accent-100 dark:from-primary-900/20 dark:to-accent-900/20 rounded-full animate-pulse-slow"></div>
+            <!-- 문서 아이콘 -->
+            <div class="absolute inset-4 bg-white dark:bg-slate-800 rounded-2xl shadow-lg flex items-center justify-center">
+                <svg class="w-12 h-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <!-- 장식 요소 -->
+            <div class="absolute -top-2 -right-2 w-6 h-6 bg-primary-500 rounded-full opacity-50"></div>
+            <div class="absolute -bottom-1 -left-1 w-4 h-4 bg-accent-500 rounded-full opacity-50"></div>
         </div>
-        <h3 class="text-xl font-semibold text-slate-700 dark:text-slate-300 mb-2">아직 수집된 논문이 없습니다</h3>
-        <p class="text-slate-500 dark:text-slate-400 mb-6">
-            '즉시 실행' 버튼을 눌러 PubMed에서 논문을 검색해보세요.
+
+        <!-- 메시지 -->
+        <h3 class="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-3">
+            아직 수집된 논문이 없습니다
+        </h3>
+        <p class="text-slate-500 dark:text-slate-400 mb-2 max-w-md mx-auto">
+            이 구독에 대한 PubMed 검색을 아직 실행하지 않았습니다.
         </p>
-        <a href="/"
-           class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-primary-500 to-accent-500 text-white rounded-xl font-medium shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-            </svg>
-            구독 목록으로 돌아가기
-        </a>
+        <p class="text-sm text-slate-400 dark:text-slate-500 mb-8">
+            구독 목록에서 '지금 검색하기' 버튼을 눌러 논문을 수집해보세요.
+        </p>
+
+        <!-- 버튼 그룹 -->
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <a href="/"
+               class="btn btn-lg btn-primary">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
+                구독 목록으로
+            </a>
+        </div>
     </div>
     {% endif %}
 </div>

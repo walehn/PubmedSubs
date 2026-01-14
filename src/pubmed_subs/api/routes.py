@@ -45,6 +45,11 @@ class EmailArticle:
 router = APIRouter()
 templates = Jinja2Templates(directory="src/pubmed_subs/templates")
 
+# SPEC-UI-ENTERPRISE-001: M2-07 Footer context
+# 현재 연도와 최근 릴리스 날짜를 Jinja2 글로벌로 설정
+templates.env.globals["release_year"] = datetime.now().year
+templates.env.globals["release_date"] = "2026-01-14"  # 최신 릴리스 날짜
+
 
 def wants_json_response(request: Request) -> bool:
     """Accept 헤더를 확인하여 JSON 응답 여부를 결정합니다."""

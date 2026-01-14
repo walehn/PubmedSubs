@@ -14,29 +14,30 @@
                               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
                 </div>
-                <h2 class="text-xl font-bold gradient-text">새 검색 구독</h2>
+                <h2 class="text-xl font-bold gradient-text">새 알림 구독 등록</h2>
             </div>
 
             <form id="subscription-form" class="space-y-5">
-                <!-- Subscription Name -->
+                <!-- Subscription Name (M3-01, M3-03) -->
                 <div class="group">
-                    <label for="name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        구독 이름
+                    <label for="name" class="label block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        알림 이름 <span class="text-red-500">*</span>
                     </label>
                     <div class="relative">
                         <input type="text" id="name" name="name" required
                                placeholder="예: 영상의학 AI 논문"
-                               class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white/50 dark:bg-slate-800/50 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/20 outline-none transition-all duration-200 placeholder:text-slate-400">
+                               class="input">
+                        <span class="input-error-message hidden text-red-500 text-xs mt-1"></span>
                     </div>
                 </div>
 
-                <!-- Email -->
+                <!-- Email (M3-01, M3-03) -->
                 <div class="group">
-                    <label for="email" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        이메일 주소
+                    <label for="email" class="label block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        이메일 주소 <span class="text-red-500">*</span>
                     </label>
                     <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
                             <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
@@ -44,18 +45,20 @@
                         </div>
                         <input type="email" id="email" name="email" required
                                placeholder="you@example.com"
-                               class="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white/50 dark:bg-slate-800/50 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/20 outline-none transition-all duration-200 placeholder:text-slate-400">
+                               class="input pl-12">
+                        <span class="input-error-message hidden text-red-500 text-xs mt-1"></span>
                     </div>
                 </div>
 
-                <!-- Natural Query -->
+                <!-- Natural Query (M3-01, M3-03) -->
                 <div class="group">
-                    <label for="natural_query" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        검색 요청 <span class="text-slate-400 font-normal">(자연어)</span>
+                    <label for="natural_query" class="label block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        검색 요청 <span class="text-red-500">*</span> <span class="text-slate-400 font-normal">(자연어)</span>
                     </label>
                     <textarea id="natural_query" name="natural_query" rows="3" required
                               placeholder="예: 2024년 영상의학 분야의 딥러닝 연구 논문을 찾아주세요"
-                              class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white/50 dark:bg-slate-800/50 focus:border-primary-500 dark:focus:border-primary-400 focus:ring-4 focus:ring-primary-500/20 outline-none transition-all duration-200 resize-none placeholder:text-slate-400"></textarea>
+                              class="input resize-none"></textarea>
+                    <span class="input-error-message hidden text-red-500 text-xs mt-1"></span>
                 </div>
 
                 <!-- Generate Query Button -->
@@ -71,12 +74,12 @@
                 <!-- Query Result (Hidden initially) -->
                 <div id="query-result" class="hidden space-y-4 pt-4 border-t border-slate-200/50 dark:border-slate-700/50 animate-fade-in">
                     <div class="group">
-                        <label for="pubmed_query" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                        <label for="pubmed_query" class="label block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                             생성된 PubMed 쿼리
                         </label>
                         <textarea id="pubmed_query" name="pubmed_query" rows="3"
                                   placeholder="AI가 생성한 쿼리를 확인하고 필요시 수정하세요"
-                                  class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all"></textarea>
+                                  class="input font-mono text-sm"></textarea>
                     </div>
 
                     <div class="flex items-start gap-2 p-3 bg-primary-50 dark:bg-primary-900/30 rounded-xl">
@@ -102,7 +105,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M13 10V3L4 14h7v7l9-11h-7z"/>
                             </svg>
-                            즉시 실행
+                            지금 검색하기
                         </button>
                         <button type="button" id="send-email-btn"
                                 class="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold shadow-lg shadow-indigo-500/30 hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2">
@@ -118,7 +121,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                             </svg>
-                            구독하기
+                            알림 등록하기
                         </button>
                     </div>
                 </div>
@@ -137,7 +140,7 @@
                                   d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
                         </svg>
                     </div>
-                    <h2 class="text-xl font-bold gradient-text">현재 구독</h2>
+                    <h2 class="text-xl font-bold gradient-text">활성 알림 구독</h2>
                 </div>
                 <span class="px-3 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-sm rounded-full font-medium">
                     {{ subscriptions|length }}개
@@ -201,7 +204,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
-                            논문 보기
+                            수집된 논문
                         </a>
                         <button type="button" class="run-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg transition-colors"
                                 data-id="{{ sub.id }}">
@@ -209,7 +212,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M13 10V3L4 14h7v7l9-11h-7z"/>
                             </svg>
-                            즉시 실행
+                            지금 검색하기
                         </button>
 
                         {% if sub.is_active %}
@@ -219,7 +222,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            비활성화
+                            알림 일시 중지
                         </button>
                         {% else %}
                         <button type="button" class="activate-subscription inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors"
@@ -230,7 +233,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            활성화
+                            알림 다시 시작
                         </button>
                         {% endif %}
 
@@ -247,65 +250,100 @@
                 {% endfor %}
             </div>
             {% else %}
+            <!-- 빈 상태 (개선됨) -->
             <div class="text-center py-12">
-                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
-                    <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
-                    </svg>
+                <div class="relative mx-auto w-24 h-24 mb-6">
+                    <!-- 배경 원 -->
+                    <div class="absolute inset-0 bg-gradient-to-br from-primary-100 to-accent-100 dark:from-primary-900/20 dark:to-accent-900/20 rounded-full animate-pulse-slow"></div>
+                    <!-- 아이콘 -->
+                    <div class="absolute inset-3 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center">
+                        <svg class="w-10 h-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                  d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+                        </svg>
+                    </div>
                 </div>
-                <h3 class="text-lg font-medium text-slate-700 dark:text-slate-300 mb-2">아직 구독이 없습니다</h3>
-                <p class="text-slate-500 dark:text-slate-400 text-sm">
+                <h3 class="text-xl font-bold text-slate-700 dark:text-slate-300 mb-2">아직 구독이 없습니다</h3>
+                <p class="text-slate-500 dark:text-slate-400 text-sm mb-4">
                     왼쪽에서 새 구독을 추가해보세요!
                 </p>
+                <div class="inline-flex items-center gap-2 text-primary-600 dark:text-primary-400 text-sm font-medium">
+                    <svg class="w-4 h-4 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                    새 알림 구독 등록
+                </div>
             </div>
             {% endif %}
         </div>
     </div>
 </div>
 
-<!-- Result Modal -->
+<!-- Result Modal (M4-01 Improved Structure) -->
 <div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-    <div class="glass max-w-2xl w-full max-h-[80vh] rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200/50 dark:border-slate-700/50">
-            <h3 id="modal-title" class="text-lg font-bold text-slate-800 dark:text-slate-100">검색 결과</h3>
-            <button class="close-btn p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
-                <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="glass max-w-3xl w-full max-h-[85vh] rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
+        <!-- Modal Header (M4-01) -->
+        <div class="modal-header">
+            <div class="modal-icon">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <div class="flex-1">
+                <h3 id="modal-title" class="modal-title">검색 결과</h3>
+                <p id="modal-subtitle" class="modal-subtitle">PubMed에서 검색된 논문 목록입니다</p>
+            </div>
+            <button class="close-btn modal-close" aria-label="닫기">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
             </button>
         </div>
-        <div id="modal-body" class="p-6 overflow-y-auto max-h-[calc(80vh-70px)]"></div>
+        <!-- Modal Body -->
+        <div id="modal-body" class="p-6 overflow-y-auto max-h-[calc(85vh-90px)]"></div>
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
+<!-- Delete Confirmation Modal (M4-04 Improved) -->
 <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
     <div class="glass max-w-md w-full rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
-        <div class="p-6">
-            <div class="flex items-center gap-4 mb-4">
-                <div class="p-3 bg-red-100 dark:bg-red-900/50 rounded-full">
-                    <svg class="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="p-6 sm:p-8">
+            <!-- Warning Icon with Animation -->
+            <div class="flex flex-col items-center text-center mb-6">
+                <div class="p-4 bg-red-100 dark:bg-red-900/30 rounded-full mb-4 animate-pulse-slow">
+                    <svg class="w-10 h-10 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                     </svg>
                 </div>
-                <div>
-                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">구독 삭제</h3>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">이 작업은 되돌릴 수 없습니다</p>
-                </div>
+                <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1">구독 삭제</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400">이 작업은 되돌릴 수 없습니다</p>
             </div>
-            <p class="text-slate-600 dark:text-slate-300 mb-6">
-                <span class="font-semibold" id="delete-subscription-name"></span> 구독을 정말 삭제하시겠습니까?
-                <br><span class="text-sm text-slate-500">관련된 모든 논문 데이터도 함께 삭제됩니다.</span>
-            </p>
-            <div class="flex gap-3">
+
+            <!-- Warning Message -->
+            <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6">
+                <p class="text-slate-700 dark:text-slate-300 text-center">
+                    <span class="font-bold text-red-600 dark:text-red-400" id="delete-subscription-name"></span>
+                    <br>구독을 정말 삭제하시겠습니까?
+                </p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 text-center mt-2">
+                    관련된 모든 논문 데이터도 함께 삭제됩니다.
+                </p>
+            </div>
+
+            <!-- Buttons (Improved arrangement) -->
+            <div class="flex flex-col-reverse sm:flex-row gap-3">
                 <button type="button" id="delete-cancel-btn"
-                        class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-medium transition-colors">
+                        class="btn btn-md btn-secondary flex-1 justify-center">
                     취소
                 </button>
                 <button type="button" id="delete-confirm-btn"
-                        class="flex-1 py-2.5 px-4 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium shadow-lg shadow-red-500/30 transition-colors">
+                        class="btn btn-md btn-danger flex-1 justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
                     삭제
                 </button>
             </div>
@@ -684,11 +722,69 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Show Modal (SPEC-OUTPUT-FORMAT-001: 다운로드 버튼 추가)
+    // Show Modal (M4-01, M4-02: 개선된 구조 및 통계 카드)
     function showModal(title, message, articles, sessionId = null) {
         document.getElementById('modal-title').textContent = title;
 
-        let bodyHtml = `<p class="text-slate-600 dark:text-slate-300 mb-4">${message}</p>`;
+        // M4-01: 부제목 업데이트
+        const articleCount = articles ? articles.length : 0;
+        document.getElementById('modal-subtitle').textContent =
+            articleCount > 0
+                ? `총 ${articleCount}건의 논문이 검색되었습니다`
+                : 'PubMed에서 검색된 논문 목록입니다';
+
+        // M4-02: 통계 카드 생성
+        let statsHtml = '';
+        if (articles && articles.length > 0) {
+            const translatedCount = articles.filter(a => a.abstract_ko && a.abstract_ko.trim()).length;
+            const translationRate = Math.round((translatedCount / articles.length) * 100);
+
+            statsHtml = `
+                <div class="grid grid-cols-3 gap-3 mb-6">
+                    <!-- 검색된 논문 수 -->
+                    <div class="stat-card">
+                        <div class="stat-icon bg-blue-100 dark:bg-blue-900/30">
+                            <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="stat-value text-blue-600 dark:text-blue-400">${articles.length}</div>
+                            <div class="stat-label">검색된 논문</div>
+                        </div>
+                    </div>
+                    <!-- 신규 논문 수 -->
+                    <div class="stat-card">
+                        <div class="stat-icon bg-emerald-100 dark:bg-emerald-900/30">
+                            <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="stat-value text-emerald-600 dark:text-emerald-400">${articles.length}</div>
+                            <div class="stat-label">신규 논문</div>
+                        </div>
+                    </div>
+                    <!-- 번역 완료율 -->
+                    <div class="stat-card">
+                        <div class="stat-icon bg-purple-100 dark:bg-purple-900/30">
+                            <svg class="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="stat-value text-purple-600 dark:text-purple-400">${translationRate}%</div>
+                            <div class="stat-label">번역 완료</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        let bodyHtml = statsHtml + `<p class="text-slate-600 dark:text-slate-300 mb-4">${message}</p>`;
 
         // SPEC-OUTPUT-FORMAT-001: 다운로드 버튼 및 이메일 발송 버튼 (세션 ID가 있고 결과가 있는 경우)
         if (sessionId && articles && articles.length > 0) {
@@ -870,13 +966,13 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            활성화
+                            알림 다시 시작
                         </button>
                     `;
                     // 새로 추가된 버튼에 이벤트 리스너 재등록
                     attachActivateListener(card.querySelector('.activate-subscription'));
                 } else {
-                    showToast('비활성화에 실패했습니다.', 'error');
+                    showToast('알림 일시 중지에 실패했습니다.', 'error');
                 }
             } catch (error) {
                 showToast('오류가 발생했습니다: ' + error.message, 'error');
@@ -926,13 +1022,13 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            비활성화
+                            알림 일시 중지
                         </button>
                     `;
                     // 새로 추가된 버튼에 이벤트 리스너 재등록
                     attachCancelListener(card.querySelector('.cancel-subscription'));
                 } else {
-                    showToast('활성화에 실패했습니다.', 'error');
+                    showToast('알림 다시 시작에 실패했습니다.', 'error');
                 }
             } catch (error) {
                 showToast('오류가 발생했습니다: ' + error.message, 'error');
@@ -980,12 +1076,12 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                       d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            활성화
+                            알림 다시 시작
                         </button>
                     `;
                     attachActivateListener(card.querySelector('.activate-subscription'));
                 } else {
-                    showToast('비활성화에 실패했습니다.', 'error');
+                    showToast('알림 일시 중지에 실패했습니다.', 'error');
                 }
             } catch (error) {
                 showToast('오류가 발생했습니다: ' + error.message, 'error');
