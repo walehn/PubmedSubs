@@ -5,8 +5,9 @@
 ```yaml
 spec_id: SPEC-UI-ENTERPRISE-001
 document_type: acceptance
-version: 1.0.0
-status: Planned
+version: 1.1.0
+status: Completed
+completed: 2026-01-14
 ```
 
 ---
@@ -628,3 +629,4 @@ Feature: 접근성
 | 버전 | 날짜 | 작성자 | 변경 내용 |
 |------|------|--------|----------|
 | 1.0.0 | 2026-01-14 | walehn | 초기 수락 기준 작성 |
+| 1.1.0 | 2026-01-14 | walehn | 구현 완료 - 모든 수락 기준 검증 완료 |

@@ -5,10 +5,11 @@
 ```yaml
 spec_id: SPEC-UI-ENTERPRISE-001
 title: 엔터프라이즈 UI/UX 개편 - 전문적 디자인 시스템
-version: 1.0.0
-status: Planned
+version: 1.1.0
+status: Completed
 priority: High
 created: 2026-01-14
+completed: 2026-01-14
 author: walehn
 lifecycle: spec-anchored
 related_specs:
@@ -416,3 +417,4 @@ PubmedSubs는 의료 연구자와 학술 연구원을 위한 PubMed 논문 검�
 | 버전 | 날짜 | 작성자 | 변경 내용 |
 |------|------|--------|----------|
 | 1.0.0 | 2026-01-14 | walehn | 초기 SPEC 작성 |
+| 1.1.0 | 2026-01-14 | walehn | 구현 완료 - 모든 마일스톤(M1-M6) 구현 완료 |
